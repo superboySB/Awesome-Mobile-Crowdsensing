@@ -106,7 +106,7 @@ def evaluate(run: Path, out: Path, plain: Path | None = None):
     _figure(out, replay, curve, summary, config["imitation"])
 
 
-def _figure(out, replay, curve, summary, imitation):
+def _figure(out, replay, curve, summary, imitation, title="DRL-EC³", labels=None):
     """Vector preview for code hosts that do not execute the HTML controls."""
     svg = [('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 530" '
            'font-family="system-ui,sans-serif" fill="#193349">'),
@@ -115,13 +115,15 @@ def _figure(out, replay, curve, summary, imitation):
     def text(x, y, label, size=14, color="#193349", weight=500):
         svg.append(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" fill="{color}">{label}</text>')
 
-    text(30, 36, "DRL-EC³   /   256 sensing sites", 22, weight=650)
+    text(30, 36, title + "   /   256 sensing sites", 22, weight=650)
     text(30, 61, "Original map  ·  2 UAVs  ·  500 joint decisions", color="#527184")
     svg.append('<g transform="translate(30,482) scale(25,-25)"><rect width="16" height="16" fill="white"/>')
-    for x, y, w, h in OBSTACLES:
+    for x, y, w, h in replay["walls"]:
         svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#8595a3"/>')
     for x, y, value in replay["points"]:
         svg.append(f'<circle cx="{x}" cy="{y}" r="{.05 + value * .08:.3f}" fill="#344354"/>')
+    for x, y in replay.get("stations", ()):
+        svg.append(f'<circle cx="{x}" cy="{y}" r="1.1" fill="#d5b900" fill-opacity=".25" stroke="#b79200" stroke-width=".05"/>')
     track = np.array(replay["traces"]["maddpg"]["pos"])
     for idx, color in enumerate(("#077e78", "#d35d22")):
         pts = " ".join(f"{x},{y}" for x, y in track[:, idx])
@@ -144,13 +146,15 @@ def _figure(out, replay, curve, summary, imitation):
     text(530, 221, "0", 12)
     text(915, 221, f"Round {steps.max()}", 12)
     text(480, 263, "64 paired unseen maps", 21, weight=650)
-    for x, title in zip((480, 668, 770, 855, 948), ("Controller", "Collected", "Energy", "Link", "Efficiency")):
-        text(x, 292, title, 13, color="#527184")
+    for x, heading in zip((480, 668, 770, 855, 948), ("Controller", "Collected", "Energy", "Filled" if labels else "Link", "Efficiency")):
+        text(x, 292, heading, 13, color="#527184")
     names = {"waypoint": "Waypoint", "edge": "Boundary rule", "hover": "Hover", "initial": "Untrained",
              "random": "Random", "maddpg": "MADDPG + BC", "plain": "MADDPG"}
+    if labels:
+        names.update(labels)
     for i, (label, row) in enumerate(summary["resampled"].items()):
         labels = [names["plain"] if label == "maddpg" and not imitation else names[label],
-                  f'{row["collection"]:.2%}', f'{row["energy"]:.2f}', f'{row["link"]:.1%}', f'{row["efficiency"]:.4f}']
+                  f'{row["collection"]:.2%}', f'{row["energy"]:.2f}', f'{row["charged"]:.1f}' if labels else f'{row["link"]:.1%}', f'{row["efficiency"]:.4f}']
         for x, item in zip((480, 668, 770, 855, 948), labels):
             text(x, 320 + 29 * i, item, 14, "#077e78" if label == "maddpg" else "#193349",
                  700 if label == "maddpg" else 500)

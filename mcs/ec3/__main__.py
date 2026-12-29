@@ -15,28 +15,28 @@ import numpy as np
 from mcs.episode import paired_keys
 from mcs.train import digest, save, write_json
 
+from . import policy
 from .learn import Train, build
-from .policy import episode
 from .world import HORIZON, scene
 
 
-def scenes(start, count):
-    return j.asarray(np.stack([scene(start + i, 1.) for i in range(count)]))
+def scenes(start, count, generate=scene):
+    return j.asarray(np.stack([generate(start + i, 1.) for i in range(count)]))
 
 
-def train(cfg, path):
+def train(cfg, path, model=policy, generate=scene):
     path.mkdir(parents=True, exist_ok=False)
     write_json(path / "config.json", asdict(cfg))
-    state, update = build(cfg)
+    state, update = build(cfg, model)
     # Keep replay batches diverse, including the upstream map once per round.
-    bank = scenes(10000, 256)
-    fixed = j.asarray(scene())
-    validation = scenes(20000, 64)
+    bank = scenes(10000, 256, generate)
+    fixed = j.asarray(generate())
+    validation = scenes(20000, 64, generate)
 
     @jax.jit
     def validate(net):
         def run(points, key):
-            return episode(points, net, key, link_range=cfg.link_range)[0]
+            return model.episode(points, net, key, **model.settings(cfg))[0]
         values = jax.vmap(run)(validation, paired_keys(cfg.seed, len(validation)))
         return jax.tree.map(j.mean, values)
 
@@ -54,7 +54,7 @@ def train(cfg, path):
             if step % cfg.every and step != cfg.rounds:
                 continue
             row = {k: float(v) for k, v in validate(state.actor).items()}
-            row["score"] = row["efficiency"] + .65 * row["collection"] - .0005 * row["collisions"] + cfg.link_weight * row["link"]
+            row["score"] = model.validation_score(row, cfg)
             row.update(round=step, transitions=step * HORIZON * cfg.worlds, critic_loss=float(losses[0]),
                        actor_loss=float(losses[1]), seconds=perf_counter() - start)
             if not np.isfinite(list(row.values())).all():
@@ -69,7 +69,7 @@ def train(cfg, path):
                 save(path / "best.npz", state.actor, step=step, score=best)
             print(f"{step:03d} | efficiency {row['efficiency']:.4f} | data {row['collection']:.2%} | "
                   f"collisions {row['collisions']:.1f} | reward {row['reward']:.1f} | "
-                  f"link {row['link']:.1%} | critic loss {row['critic_loss']:.4f} | {row['seconds']:.1f} s")
+                  f"critic loss {row['critic_loss']:.4f} | {row['seconds']:.1f} s")
     write_json(path / "run.json", {"device": jax.devices()[0].device_kind, "jax": jax.__version__,
                                   "seconds": perf_counter() - start, "sha256": digest(path / "best.npz")})
 

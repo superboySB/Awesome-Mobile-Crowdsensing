@@ -119,3 +119,11 @@ def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_
 
     end, history = jax.lax.scan(tick, reset(), draws)
     return metrics(end, points), history
+
+
+def settings(cfg):
+    return {"link_range": cfg.link_range, "link_weight": cfg.link_weight}
+
+
+def validation_score(row, cfg):
+    return row["efficiency"] + .65 * row["collection"] - .0005 * row["collisions"] + cfg.link_weight * row["link"]

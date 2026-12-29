@@ -127,11 +127,11 @@ def raster(s, points):
     return image
 
 
-def _paths():
+def _paths(wall=WALL):
     """Shortest paths between accessible cell centres, with four-neighbour edges."""
     coords = np.indices((16, 16)).reshape(2, -1).T
     graph = np.abs(coords[:, None] - coords).sum(-1) == 1
-    graph &= ~WALL.ravel()[:, None] & ~WALL.ravel()
+    graph &= ~wall.ravel()[:, None] & ~wall.ravel()
     distance, predecessor = shortest_path(graph, directed=False, return_predecessors=True)
     # predecessor[goal, here] is the first hop in the reverse direction.
     nxt = coords[predecessor.T.clip(min=0)] + .5

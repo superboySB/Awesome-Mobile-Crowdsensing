@@ -9,7 +9,8 @@ import optax
 from mcs.learn import optimizer
 from mcs.policy import network
 
-from .policy import WIDTH, actor, edge_policy, episode, make_actor, mlp
+from . import policy
+from .policy import WIDTH, mlp
 from .world import HORIZON
 
 GAMMA = .95
@@ -80,7 +81,7 @@ def sample(priority, key, count, beta):
 def qvalue(net, obs, actions):
     """Each centralized critic receives both observations and the joint command."""
     n = len(obs)
-    states = j.broadcast_to(obs.reshape(n, 1, -1), (n, 2, WIDTH * 2))
+    states = j.broadcast_to(obs[..., :WIDTH].reshape(n, 1, -1), (n, 2, WIDTH * 2))
     features = j.concatenate((states, actions.reshape(n, 2, 4)), axis=-1)
     return jax.vmap(mlp, (0, 1), out_axes=1)(net, features)[..., 0]
 
@@ -89,8 +90,8 @@ def joint(action):
     return j.broadcast_to(action[:, None], (len(action), 2, 2, 2))
 
 
-def build(cfg):
-    pi = make_actor(cfg.seed)
+def build(cfg, model=policy):
+    pi = model.make_actor(cfg.seed)
     keys = jax.random.split(jax.random.key(cfg.seed + 1), 2)
     q = jax.vmap(lambda k: network(k, (WIDTH * 2 + 4, 96, 96, 1), 1.))(keys)
     steps = cfg.rounds * cfg.batches
@@ -98,7 +99,7 @@ def build(cfg):
     q_opt = optimizer(cfg.critic_lr, steps)
     block = cfg.worlds * HORIZON
     capacity = block * cfg.history
-    x = j.zeros((capacity, 2, WIDTH))
+    x = j.zeros((capacity, 2, model.WIDTH))
     replay = Replay(x, j.zeros((capacity, 2, 2)), j.zeros((capacity, 2)), x, j.zeros(capacity))
     start = State(pi, q, pi, q, pi_opt.init(pi), q_opt.init(q), replay, j.zeros(capacity))
 
@@ -106,7 +107,7 @@ def build(cfg):
         pi, q, tpi, tq, p_opt, c_opt, priority, storage, beta = carry
         idx, weight = sample(priority, key, cfg.batch_size, beta)
         batch = jax.tree.map(lambda z: z[idx], storage)
-        boot = qvalue(tq, batch.nxt, joint(actor(tpi, batch.nxt)))
+        boot = qvalue(tq, batch.nxt, joint(model.actor(tpi, batch.nxt)))
         target = batch.ret + batch.discount[:, None] * boot
 
         def q_loss(net):
@@ -118,12 +119,12 @@ def build(cfg):
         q = optax.apply_updates(q, updates)
 
         def actor_loss(net):
-            predicted = actor(net, batch.obs)
+            predicted = model.actor(net, batch.obs)
             # Replace only agent i's own command at critic i. Partners use replay.
             actions = j.where(j.eye(2, dtype=bool)[None, :, :, None],
                               predicted[:, None], batch.act[:, None])
             values = qvalue(q, batch.obs, actions)
-            anchor = ((edge_policy(batch.obs) - predicted)**2).mean()
+            anchor = ((model.edge_policy(batch.obs) - predicted)**2).mean()
             return -values.mean() + .001 * (predicted**2).mean() + cfg.imitation * anchor
 
         pi_loss, dp = jax.value_and_grad(actor_loss)(pi)
@@ -142,8 +143,8 @@ def build(cfg):
         frac = epoch / cfg.rounds
 
         def collect(points, key):
-            _, history = episode(points, state.actor, key, train=True, sigma=.3 - .25 * frac,
-                                 link_range=cfg.link_range, link_weight=cfg.link_weight)
+            _, history = model.episode(points, state.actor, key, train=True, sigma=.3 - .25 * frac,
+                                 **model.settings(cfg))
             return nstep(*history)
 
         samples = jax.vmap(collect)(scenes, jax.random.split(rollout_key, cfg.worlds))
