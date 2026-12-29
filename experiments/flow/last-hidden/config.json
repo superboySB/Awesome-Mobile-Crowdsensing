@@ -1,0 +1,10 @@
+{
+  "seed": 31,
+  "steps": 3000,
+  "city": "sf",
+  "attention": false,
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "batch": 16,
+  "seconds": 92.31310163112357,
+  "sha256": "690afe2543cf47987b34a64176ddd2482fdaa91abf453864f6a96c1c3d4d41f6"
+}
