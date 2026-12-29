@@ -18,8 +18,12 @@ def main():
     p.add_argument("--seed", type=int, default=99)
     p.add_argument("--variation", type=float, default=1.0)
     p.add_argument("--flight-scale", type=float, default=0.55)
+    p.add_argument("--preflight-cost", type=float, default=0.0)
     p.add_argument("--lr", type=float, default=0.00035)
     p.add_argument("--model")
+    p.add_argument(
+        "--local-check", action="store_true", help="Also evaluate local deceleration before map checks"
+    )
     p.add_argument("--episodes", type=int, default=128)
     args = p.parse_args()
     if (
@@ -36,6 +40,7 @@ def main():
         or args.flight_scale <= 0
         or args.variation < 0
         or args.lr <= 0
+        or args.preflight_cost < 0
         or args.batch * T // SEQ % args.minibatches
     ):
         p.error("Use positive sizes and rate. Minibatches must divide the number of five-step sequences.")

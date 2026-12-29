@@ -11,7 +11,7 @@ import optax
 
 from mcs.train import digest, save, write_json
 
-from .env import A, T
+from .env import A, T, preflight
 from .model import compress, init, logprob, memory, policy
 
 SEQ = 5
@@ -23,26 +23,32 @@ def observe(w, s):
     return compress(image), loc
 
 
-def rollout(w, p, key, batch, variation, flight_scale):
+def rollout(w, p, key, batch, variation, flight_scale, preflight_cost=0.0):
     rng, noise = jax.random.split(key)
     start = jax.vmap(lambda k: w.reset(k, variation))(jax.random.split(rng, batch))
     eps = jax.random.normal(noise, (T // SEQ, SEQ, batch, A, 2))
 
     def step(carry, white):
-        s, h = carry
+        s, h, count = carry
         obs = observe(w, s)
         h, (mu, v) = policy(p, h, obs)
         action = mu + j.exp(j.tanh(p["logstd"])) * white
-        nxt, reward, _ = jax.vmap(w.step)(s, action * flight_scale)
+        cmd = action * flight_scale
+        if preflight_cost:
+            cmd, blocked = jax.vmap(lambda state, a: preflight(w, state, a))(s, cmd)
+            count += blocked.sum(1)
+        nxt, reward, _ = jax.vmap(w.step)(s, cmd)
+        if preflight_cost:
+            reward -= preflight_cost * blocked
         active = (~s.complete[:, None]) & (s.energy > 1e-5)
-        return (nxt, h), (obs, action, logprob(p, mu, action), v, reward / SCALE, active)
+        return (nxt, h, count), (obs, action, logprob(p, mu, action), v, reward / SCALE, active)
 
     def fragment(carry, white):
         nxt, transitions = jax.lax.scan(step, carry, white)
         return nxt, (carry[1], transitions)
 
-    (end, _), (hist, (obs, action, lp, v, reward, active)) = jax.lax.scan(
-        fragment, (start, memory(batch)), eps
+    (end, _, rejected), (hist, (obs, action, lp, v, reward, active)) = jax.lax.scan(
+        fragment, (start, memory(batch), j.zeros(batch, j.int32)), eps
     )
 
     # The deadline is terminal. Stop returns on depletion of each aircraft.
@@ -64,7 +70,7 @@ def rollout(w, p, key, batch, variation, flight_scale):
     # The sequence dimension survives shuffling, initial states are detached.
     rows = (obs, action, lp, v, adv, returns, active)
     pack = lambda x: x.swapaxes(1, 2).reshape((-1, SEQ, *x.shape[3:]))
-    return end, (hist.reshape((-1, *hist.shape[2:])), jax.tree.map(pack, rows))
+    return (end, rejected), (hist.reshape((-1, *hist.shape[2:])), jax.tree.map(pack, rows))
 
 
 def loss(p, train):
@@ -98,7 +104,7 @@ def build(w, args):
     def update(carry, key):
         p, _ = carry
         rng, shuffle = jax.random.split(key)
-        _, samples = rollout(w, p, rng, args.batch, args.variation, args.flight_scale)
+        _, samples = rollout(w, p, rng, args.batch, args.variation, args.flight_scale, args.preflight_cost)
         permute = lambda key: jax.random.permutation(key, args.batch * T // SEQ)
         indices = jax.vmap(permute)(jax.random.split(shuffle, args.epochs))
         indices = indices.reshape((args.minibatches * args.epochs, -1))
@@ -114,8 +120,16 @@ def build(w, args):
         return trained, jax.tree.map(j.mean, stats)
 
     def validate(p):
-        end, _ = rollout(w, p, jax.random.key(731), args.validation, args.variation, args.flight_scale)
-        return jax.tree.map(j.mean, jax.vmap(w.summary)(end))
+        (end, rejected), _ = rollout(
+            w,
+            p,
+            jax.random.key(731),
+            args.validation,
+            args.variation,
+            args.flight_scale,
+            args.preflight_cost,
+        )
+        return jax.tree.map(j.mean, dict(jax.vmap(w.summary)(end), rejected=rejected))
 
     return (p, state), jax.jit(update), jax.jit(validate)
 
@@ -146,7 +160,7 @@ def train(w, args):
                 update=i,
                 steps_total=i * T * args.batch,
                 elapsed=time.perf_counter() - start,
-                score=metrics["dcr"] * metrics["fairness"],
+                score=metrics["dcr"] * metrics["fairness"] - 0.18 * metrics["rejected"] / (T * A),
                 critic=critic,
                 entropy=entropy,
                 kl=kl,
@@ -170,7 +184,7 @@ def train(w, args):
             out.writerow(row)
             stream.flush()
             print(
-                f"{i:5} {row['elapsed']:6.1f}s | dcr {metrics['dcr']:.2%} | fair {metrics['fairness']:.3f} | hit {metrics['hit']:.1f} | charge {metrics['charge']:.1f} | best {best:.4f} | H {entropy:.2f} KL {kl:.4f}",
+                f"{i:5} {row['elapsed']:6.1f}s | dcr {metrics['dcr']:.2%} | fair {metrics['fairness']:.3f} | hit {metrics['hit']:.1f} | rejected {metrics['rejected']:.1f} | charge {metrics['charge']:.1f} | best {best:.4f} | H {entropy:.2f} KL {kl:.4f}",
                 flush=True,
             )
     save(path / "final.npz", current[0], step=i, city=w.name, flight_scale=args.flight_scale)

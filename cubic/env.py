@@ -212,3 +212,13 @@ class World:
             "efficiency": efficiency,
             "steps": s.t,
         }
+
+
+def preflight(w, s, cmd):
+    """Check each proposed command against static geometry. Reject a segment before executing it."""
+    length = j.linalg.norm(cmd, axis=-1)
+    delta = cmd * (100 / j.maximum(length, 2**0.5))[:, None]
+    end = s.xy + delta
+    outside = ((end < 0) | (end >= w.size)).any(-1)
+    blocked = (outside | crossing(s.xy, end, *w.edges)) & (s.energy > 1e-5) & ~s.complete
+    return j.where(blocked[:, None], 0.0, cmd), blocked

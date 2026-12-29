@@ -13,6 +13,7 @@ def curves(path, city, source):
         rows = list(csv.DictReader(stream))
     best = np.argmax([float(row["score"]) for row in rows])
     steps = int(rows[-1]["steps_total"])
+    checked = any(float(row.get("rejected", 0)) > 0 for row in rows)
     parts = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 300" font-family="sans-serif" font-size="13" fill="#e6f1f3">',
         '<rect width="1110" height="300" fill="#102232"/>',
@@ -23,7 +24,9 @@ def curves(path, city, source):
         [
             ("dcr", "Collected fraction", "#57e5c2"),
             ("fairness", "Jain fairness", "#9eb4ff"),
-            ("hit", "Blocked moves per episode", "#ffb476"),
+            ("rejected", "Rejected commands per episode", "#ffb476")
+            if checked
+            else ("hit", "Blocked moves per episode", "#ffb476"),
         ]
     ):
         offset = i * 360 + 38
@@ -52,7 +55,7 @@ def curves(path, city, source):
 
 
 def tape(w, record):
-    xy, e, remaining, human, take, hits, charged = record
+    xy, e, remaining, human, take, hits, charged, rejected, adjusted = record
     links = [[[int(i), int(k)] for i, k in np.argwhere(row > 0)] for row in take]
     return {
         "xy": rounded(np.concatenate([np.broadcast_to(w.size / 2, (1, 6, 2)), xy])),
@@ -60,6 +63,8 @@ def tape(w, record):
         "left": rounded(np.vstack([np.array(w.values), remaining])),
         "human": rounded(np.vstack([np.zeros_like(human[0]), human])),
         "hits": [0] + hits.sum(1).astype(int).tolist(),
+        "checked": [0] + rejected.astype(int).tolist(),
+        "adjusted": [0] + adjusted.astype(int).tolist(),
         "charge": [0] + rounded(charged.sum(1)),
         "links": [[]] + links,
     }
@@ -106,7 +111,7 @@ button{background:#72e3c1;color:#082b30;min-width:66px;font-weight:650}input{acc
 <output id="stamp"></output><label><input type="checkbox" id="people" checked> People</label>
 <label><input type="checkbox" id="paths" checked> Paths</label></nav>
 <section></section>
-<p><small>Each step lasts 30 seconds. The circles shrink as people and aircraft collect data. Colored rays show actual aircraft transfers. Bars below the aircraft show remaining battery. Participants outside the field are omitted.</small></p>
+<p><small>Each step lasts 30 seconds. The circles shrink as people and aircraft collect data. Colored rays show actual aircraft transfers. Bars below the aircraft show remaining battery. Participants outside the field are omitted. Vetoed counts proposals replaced by hover. Adjusted counts local course corrections.</small></p>
 <script>
 const data=__DATA__, $=s=>document.querySelector(s), W=720,H=Math.round(W*data.size[1]/data.size[0]),scale=W/data.size[0],to=([x,y])=>[x*scale,H-y*scale],color=['#fddd87','#89baff','#fb9d87','#c8a4ff','#75ecd9','#fc91d1'],sum=a=>a.reduce((s,v)=>s+v,0);
 $('#title').innerText=data.city+' · '+data.poi.length+' sites / '+data.people[0].length+' people / 6 UAVs';
@@ -121,7 +126,8 @@ function draw(){
  panels.forEach(({node,sel,ctx:g})=>{
  let r=data.runs[sel.value],xy=r.xy[t],total=sum(r.left[0]),got=total-sum(r.left[t]),human=sum(r.human[t]),pct=v=>(100*v/total).toFixed(1)+'%';
  node.querySelector('b').innerText=pct(got)+' collected';
- node.querySelector('.line').innerHTML='People '+pct(human)+'<span>UAVs '+pct(got-human)+'</span><span>Blocked '+r.hits[t]+'</span><span>Recharged '+r.charge[t].toFixed(1)+'</span>';
+ let status=sel.value.includes('preflight')?('Vetoed '+r.checked[t]+(sel.value.includes('local')?' / Adjusted '+r.adjusted[t]:'')):('Blocked '+r.hits[t]);
+ node.querySelector('.line').innerHTML='People '+pct(human)+'<span>UAVs '+pct(got-human)+'</span><span>'+status+'</span><span>Recharged '+r.charge[t].toFixed(1)+'</span>';
  g.fillStyle='#0b1b28';g.fillRect(0,0,W,H);
  function line(points,c,w,fill){g.beginPath();points.forEach(a=>g.lineTo(...to(a)));g.strokeStyle=c;g.lineWidth=w;g.stroke();if(fill){g.fillStyle=fill;g.fill()}}
  function dot(x,y,r,c){g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fillStyle=c;g.fill()}

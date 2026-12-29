@@ -1,0 +1,18 @@
+{
+  "command": "train",
+  "city": "KAIST",
+  "out": "runs/guard-KAIST",
+  "batch": 16,
+  "updates": 5000,
+  "every": 50,
+  "epochs": 2,
+  "minibatches": 4,
+  "validation": 32,
+  "seed": 99,
+  "variation": 1.0,
+  "flight_scale": 0.55,
+  "preflight_cost": 0.75,
+  "lr": 0.00035,
+  "model": null,
+  "episodes": 128
+}

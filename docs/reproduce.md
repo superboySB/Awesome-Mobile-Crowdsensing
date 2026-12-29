@@ -18,8 +18,11 @@ git switch jax-human-drone-sc
 ./mcs-docker -m pytest -p no:cacheprovider -q cubic/tests
 
 for city in KAIST NCSU; do
-  ./human-drone eval --city "$city" \
+  ./human-drone eval --local-check --city "$city" \
     --model "release/cubic/$city/best.npz" --out "runs/check-$city"
+  ./human-drone eval --local-check --city "$city" \
+    --model "release/cubic/$city/checked/best.npz" --out "runs/checked-$city"
+  ./mcs-docker -m cubic.compare "runs/check-$city" "runs/checked-$city" "runs/paired-$city.json"
 done
 ```
 
@@ -35,7 +38,10 @@ done
 BACKEND=gpu ./mcs-docker build
 for city in KAIST NCSU; do
   BACKEND=gpu GPU=0 ./human-drone train --city "$city" --out "runs/$city"
-  ./human-drone eval --city "$city" --model "runs/$city/best.npz" --out "runs/eval-$city"
+  ./human-drone eval --local-check --city "$city" --model "runs/$city/best.npz" --out "runs/eval-$city"
+  BACKEND=gpu GPU=0 ./human-drone train --city "$city" --preflight-cost 0.75 --out "runs/guard-$city"
+  ./human-drone eval --local-check --city "$city" --model "runs/guard-$city/best.npz" --out "runs/guard-eval-$city"
+  ./mcs-docker -m cubic.compare "runs/eval-$city" "runs/guard-eval-$city" "runs/analysis-$city.json"
 done
 ```
 
@@ -68,11 +74,29 @@ done
 - KAIST [汇总](../release/cubic/KAIST/results.json) · [逐局](../release/cubic/KAIST/episodes.csv)
 - NCSU [汇总](../release/cubic/NCSU/results.json) · [逐局](../release/cubic/NCSU/episodes.csv)
 
+## 航前检查和避障对照
+
+针对受阻比例高的问题，另外训练了两城各 800 万步的检查组。运行时先执行完整静态地图检查，受阻提议由悬停替代，可继续在原位采集或充电。检查组在采集奖励之外为每次拦截扣 0.75。验证分数从采集率乘公平性改为该乘积再减去 0.18 × 每局拦截次数 / 600。两组的观测、网络、预算、初始种子和 128 局配对协议相同。这个比较同时改变了训练反馈和选模标准。KAIST 第 400 轮与 NCSU 第 700 轮验证分数最高。两城完整训练含验证分别用时 671 秒和 667 秒。
+
+针对飞行控制还增加一个独立的执行期对照。若原提议在机载 20 × 20 障碍栅格内穿过墙体，控制器以原航向为中心检查八个相隔 45° 的方向。沿每条射线每半格采样，留一格余量，选择可行距离和航向一致性综合得分最高的方向。该局部调整可缩短、转弯或停下，随后**仍执行完整的地图检查**。没有在训练中加入这个局部控制器。
+
+| 训练反馈 | 执行方式 | KAIST 采集率 | KAIST 最终拦截 | NCSU 采集率 | NCSU 最终拦截 |
+|---|---|---:|---:|---:|---:|
+| 原始惩罚 | 地图检查 | 52.07% | 381.4 | 31.09% | 348.0 |
+| 训练期检查 | 地图检查 | 50.07% | 381.3 | 26.22% | 185.7 |
+| 原始惩罚 | 局部调整后检查 | 49.56% | 42.4 | 31.02% | 12.5 |
+| 训练期检查 | 局部调整后检查 | 48.48% | 41.7 | 24.34% | 12.7 |
+
+- 单独改变训练反馈和选模标准，NCSU 每局少拦截 162.3 ± 4.6 次，但采集率损失 4.87 ± 0.55 个百分点。KAIST 拦截次数只减少 0.05 ± 4.11 次。另在 KAIST 试验 `--preflight-cost 3 --updates 1500`，较短预算下最优验证分数为 0.166（0.75 组为 0.179），[曲线](../release/cubic/KAIST/high-cost.csv)没有显示出更强惩罚的优势，两组训练轮数也有差异。
+- 建议先复测原始惩罚组配合局部调整及地图检查。与同一权重仅做地图检查相比，KAIST 和 NCSU 最终拦截减少 339.0 ± 3.5 和 335.5 ± 3.4 次，采集率下降 2.51 ± 0.45 和 0.08 ± 0.39 个百分点。静态防护层的贡献很大，需要与学习算法效果分开解读。
+- 对于这套组合，KAIST 每局平均调整 350.8 条、其中转向 273.7 条、停下 44.9 条。NCSU 为 310.6、263.6、24.4。逐局表中 `changed`、`turned`、`stopped` 分别记录这三项。`rejected` 统计之后仍需替换为悬停的提议，可能与调整重叠。`hit` 只统计进入环境后被拒的动作。表中四行的 `hit` 均为零。
+- [KAIST 配对差异](../release/cubic/KAIST/paired.json)和[NCSU 配对差异](../release/cubic/NCSU/paired.json)同时保留无地图检查的测试。选择回放中的 `trained + local + preflight` 查看局部调整。完整训练曲线可分别查看 [KAIST](../release/cubic/KAIST/checked/training.svg) 和 [NCSU](../release/cubic/NCSU/checked/training.svg)。检查组曲线右侧为航前拦截次数。
+
 ## 环境、指标和反馈
 
 - [环境](../cubic/env.py)按原始场地偏移量还原米制坐标。六机初始位置均在场地中央。每步 30 秒，100 步或全部耗尽结束。初始电量 20，轨迹由 2 维高斯指令乘 100/√2 后限长 100 米。检查整条线段和多边形边界的相交，拒绝受阻动作并跳过该机采集。合法移动每米耗 0.01，电量不够原地停留。充电站距离小于 20 米时自动充满，当步仍可采集。
 - 按机号依次分配半径 60 米内的数据点，每点每步上限 5，采集每单位耗 0.1。仅正传输锁定该点。随后由已发布的 `peo_visit_poi_time` 相邻差确定每点人员访问数，未锁点每次采集 0.25，受余量限制。使用 `peo_pos_value` 展示运动及生成行人观测，场外样本按上游方法夹到观测栅格边缘，回放中省略。首帧复用第一个 30 秒位置，以免加载原始用户对象。两类运动记录和人员服务机会不随训练策略变化。
-- 外在奖励沿用[原始实现](https://github.com/BIT-MCS/human_drone_SC/blob/7bc426c4646e0e680d9b8619f0bdce347d0e2df5/code/method/fd_mappo_cubicmap/sharestorage.py)。每机取 3 × 人机累计访问次数的 Jain 指数 × 当步机载采集量 /（移动和采集耗能 + 0.00001），上限 10。动作受阻扣 0.1，充入量达到 6 时另奖充入量的一半。训练时统一除以 10。
+- 原始惩罚组的外在奖励沿用[原始实现](https://github.com/BIT-MCS/human_drone_SC/blob/7bc426c4646e0e680d9b8619f0bdce347d0e2df5/code/method/fd_mappo_cubicmap/sharestorage.py)。每机取 3 × 人机累计访问次数的 Jain 指数 × 当步机载采集量 /（移动和采集耗能 + 0.00001），上限 10。动作受阻扣 0.1，充入量达到 6 时另奖充入量的一半。训练时统一除以 10。
 - `dcr` 是总采集比例，含 `human` 和 `drone` 两部分。`solo` 用完整人员访问表重算无人机不参与时的采集比例。`fairness` 是每点完成比例的 Jain 指数，与训练用的访问次数指数分别计算。`coop = dcr − (solo − human)`。`ecr` 是移动加采集耗能除以初始总电量加补能。上游 `efficiency` 以三项乘积 `dcr × coop × fairness` 除以**仅移动**的能耗率。悬停时分母为零，本实现记零，近乎不移动会放大该指标，故不用于选模。
 
 ## 网络与优化
@@ -84,7 +108,7 @@ done
 - 全图读出与局部特征共同生成 3 × 3 查询核，同该机整张记忆做互相关。沿用原始无 softmax 的分数乘记忆，第二个读出网络提供上下文。策略和价值头读取本步写入前的结果。
 - 稀疏写入把位置映射到平面内部 14 × 14 个中心之一，用带零填充的 3 × 3 卷积 GRU 更新周围九格，其余位置保持不变。每次训练重放完整 5 步片段，初始记忆来自采样。梯度可从后续决策穿过前面几步的写入。
 - [优化器](../cubic/train.py)对每机单独做优势标准化、梯度范数截断 0.5 和 Adam 更新。折扣 0.99，GAE 参数 0.95，策略和价值均裁剪 0.1，价值系数 0.1，熵系数 0.01。每轮 16 个环境 × 100 步，两遍随机打乱片段，每遍 4 个小批量。与上游 8 环境、4 遍更新不同，5,000 轮合计仍为每城 800 万团队步。学习率从 0.00035 余弦衰减至 20%。指令进入环境前统一缩放 0.55，`--flight-scale 1` 可恢复上游倍率。策略概率在变换前的高斯样本上计算。
-- 训练种子 99，每个初始数据量独立叠加均匀 ±1 并夹到 [8,12]，`--variation 0` 可关闭。每 50 轮固定使用验证种子 731 的 32 局。测试种子 619901，每种方法在原始需求、留出扰动、原始需求加航前检查三个组各运行 128 局。同组共用需求和高斯随机数。地图、人员轨迹固定，每个正式配置单次训练，配对标准误只反映评测随机性。
+- 训练种子 99，每个初始数据量独立叠加均匀 ±1 并夹到 [8,12]，`--variation 0` 可关闭。每 50 轮固定使用验证种子 731 的 32 局。测试种子 619901，每种方法在原始需求、留出扰动、原始需求加航前检查、原始需求加局部调整和航前检查四个组各运行 128 局。同组共用需求和高斯随机数。地图、人员轨迹固定，每个正式配置单次训练，配对标准误只反映评测随机性。
 - [对照方法](../cubic/report.py)中，悬停仍可在起点采集。随机方法用未训练策略的初始标准差。局部梯度方法沿可见余量增加方向飞行，避开障碍像素并在低电量时靠近可见站点。清空记忆方法每步重置同一权重的状态，无法代表独立重训的无记忆网络。航前检查另用完整静态建筑图，将会受阻的指令替换为悬停，单独计 `rejected`。各方法都评测该模式。它依赖额外地图信息，不能把拦截次数算成策略学会避障的收益。
 
-[测试](../cubic/tests/test_cubic.py)覆盖两城场景核对、100 步随机轨迹能量与数据守恒、机号竞争、补能及奖励、线段相交、航前检查、稀疏写入支持集和跨步梯度。这个分支重建公开任务并重新训练 JAX 模型，未转换上游 PyTorch 检查点，也未进行论文统计的多种子复核。
+[测试](../cubic/tests/test_cubic.py)覆盖两城场景核对、100 步随机轨迹能量与数据守恒、机号竞争、补能及奖励、线段相交、航前检查、局部转向、跨组样本配对、稀疏写入支持集和跨步梯度。这个分支重建公开任务并重新训练 JAX 模型，未转换上游 PyTorch 检查点，也未进行论文统计的多种子复核。

@@ -112,9 +112,64 @@ def test_preflight_keeps_invalid_proposals_separate():
     s = w.reset(jax.random.key(0))._replace(xy=j.ones((A, 2)))
     cmd = -j.ones((A, 2))
     proposed, _, _ = w.step(s, cmd)
-    np.testing.assert_allclose(proposed.hits, 1.)
+    np.testing.assert_allclose(proposed.hits, 1.0)
     adjusted, rejected = preflight(w, s, cmd)
     assert rejected.all()
-    np.testing.assert_allclose(adjusted, 0.)
+    np.testing.assert_allclose(adjusted, 0.0)
     actual, _, _ = w.step(s, adjusted)
-    np.testing.assert_allclose(actual.hits, 0.)
+    np.testing.assert_allclose(actual.hits, 0.0)
+
+
+def test_guarded_training_counts_rejections_before_ppo():
+    from cubic.train import rollout
+
+    w = World("KAIST")
+    key = jax.random.key(789)
+    (last, count), _ = jax.jit(lambda p: rollout(w, p, key, 2, 1.0, 0.55, 0.75))(init(99))
+    assert (count > 0).all()
+    assert (last.hits == 0).all()
+
+
+def test_nearby_wall_turns_without_seeing_a_distant_map():
+    from cubic.report import limit_local
+
+    w = World("NCSU")
+    s = w.reset(jax.random.key(55))
+    cmd = j.tile(j.array([0.5, 0.0]), (A, 1))
+    clear = j.zeros((A, 20, 20))
+    kept, changed, stopped, turned = limit_local(w, s, cmd, clear)
+    np.testing.assert_allclose(kept, cmd)
+    assert not (changed | stopped | turned).any()
+    wall = clear.at[:, 13, :].set(-1.0)
+    adjusted, changed, stopped, turned = limit_local(w, s, cmd, wall)
+    assert changed.all() and turned.all() and not stopped.any()
+    assert (j.abs(adjusted[:, 1]) > 1.0e-4).all()
+    assert (j.linalg.norm(adjusted, axis=-1) <= 0.5 + 1.0e-6).all()
+    stationary = limit_local(w, s, j.zeros_like(cmd), wall)[0]
+    np.testing.assert_allclose(stationary, 0.0)
+
+
+def test_pair_indices_are_checked(tmp_path):
+    import json
+
+    from cubic.compare import compare
+
+    for name in ("base", "guarded"):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "results.json").write_text(
+            json.dumps({"city": "NCSU", "episodes": 2, "seed": 7, "flight_scale": 0.55, "sha256": name})
+        )
+        lines = ["group,policy,trial,dcr,fairness,hit,rejected,changed,turned,stopped"]
+        lines.extend(
+            f"{group},trained,{t},0.5,0.5,0,{5 if name == 'base' else 3},0,0,0"
+            for group in ("nominal", "preflight", "local")
+            for t in range(2)
+        )
+        (directory / "episodes.csv").write_text("\n".join(lines))
+    result = compare(tmp_path / "base", tmp_path / "guarded")
+    assert result["training_checked"]["rejected"]["change"] == -2.0
+    assert result["training_checked"]["rejected"]["paired_se"] == 0.0
+    (tmp_path / "guarded" / "episodes.csv").write_text("\n".join(lines[:-1]))
+    with pytest.raises(ValueError, match="Missing"):
+        compare(tmp_path / "base", tmp_path / "guarded")

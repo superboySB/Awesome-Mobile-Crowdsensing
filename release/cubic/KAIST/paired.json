@@ -1,0 +1,183 @@
+{
+  "city": "KAIST",
+  "episodes": 128,
+  "seed": 619901,
+  "original": "baba5abddea93ed801f822cd9ae9cc04e01ced31ebbcdd68b13afb54d557778b",
+  "checked": "08569141b1834c1fae146ada23d9430028ad757c7357d99191fc9e67ba5ff179",
+  "training_nominal": {
+    "dcr": {
+      "before": 0.5148103167302907,
+      "after": 0.496887648710981,
+      "change": -0.01792266801930964,
+      "paired_se": 0.004482917050861371
+    },
+    "fairness": {
+      "before": 0.575708698714152,
+      "after": 0.5536383914295584,
+      "change": -0.022070307284593582,
+      "paired_se": 0.0044531568476541905
+    },
+    "hit": {
+      "before": 382.25,
+      "after": 383.6171875,
+      "change": 1.3671875,
+      "paired_se": 3.9630098080747174
+    },
+    "rejected": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    }
+  },
+  "training_checked": {
+    "dcr": {
+      "before": 0.520743872737512,
+      "after": 0.5007483300287277,
+      "change": -0.019995542708784342,
+      "paired_se": 0.004507165749695167
+    },
+    "fairness": {
+      "before": 0.5767875667661428,
+      "after": 0.5539054593537003,
+      "change": -0.022882107412442565,
+      "paired_se": 0.004344317399370082
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 381.3671875,
+      "after": 381.3203125,
+      "change": -0.046875,
+      "paired_se": 4.113169915504826
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    }
+  },
+  "local_original": {
+    "dcr": {
+      "before": 0.520743872737512,
+      "after": 0.495628735749051,
+      "change": -0.025115136988461018,
+      "paired_se": 0.004476963347870505
+    },
+    "fairness": {
+      "before": 0.5767875667661428,
+      "after": 0.5545865048188716,
+      "change": -0.022201061947271228,
+      "paired_se": 0.004327853449129763
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 381.3671875,
+      "after": 42.3828125,
+      "change": -338.984375,
+      "paired_se": 3.511633232489212
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 350.84375,
+      "change": 350.84375,
+      "paired_se": 4.800286007668021
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 273.71875,
+      "change": 273.71875,
+      "paired_se": 4.227315233358525
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 44.890625,
+      "change": 44.890625,
+      "paired_se": 4.466592341214217
+    }
+  },
+  "local_checked": {
+    "dcr": {
+      "before": 0.5007483300287277,
+      "after": 0.48477895511314273,
+      "change": -0.015969374915584922,
+      "paired_se": 0.004666157243089462
+    },
+    "fairness": {
+      "before": 0.5539054593537003,
+      "after": 0.5391560650896281,
+      "change": -0.01474939426407218,
+      "paired_se": 0.004359522011792547
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 381.3203125,
+      "after": 41.6796875,
+      "change": -339.640625,
+      "paired_se": 3.4288094219484293
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 335.4921875,
+      "change": 335.4921875,
+      "paired_se": 4.746514936979264
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 273.2578125,
+      "change": 273.2578125,
+      "paired_se": 4.161660731133877
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 32.7890625,
+      "change": 32.7890625,
+      "paired_se": 4.19530654316356
+    }
+  }
+}
