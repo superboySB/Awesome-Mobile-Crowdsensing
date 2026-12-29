@@ -1,0 +1,15 @@
+{
+  "command": "train",
+  "city": "bj",
+  "out": "runs/bj-stable",
+  "batch": 64,
+  "updates": 9600,
+  "every": 240,
+  "validation": 32,
+  "seed": 99,
+  "jitter": 250.0,
+  "lr": 0.00022,
+  "intrinsic": 0.3,
+  "model": null,
+  "episodes": 128
+}

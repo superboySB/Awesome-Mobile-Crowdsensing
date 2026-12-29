@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p runs
+if [[ ${1:-} == fetch ]]; then
+    exec docker run --rm --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp:size=64m \
+      -v "$PWD:/work:ro" -v "$PWD/runs:/work/runs" -w /work "${MCS_IMAGE:-mcs-jax:cpu}" python -m ucs.data
+fi
+exec ./mcs-docker -m ucs "$@"
