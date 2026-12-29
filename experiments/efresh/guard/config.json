@@ -1,0 +1,10 @@
+{
+  "seed": 31,
+  "uavs": 2,
+  "updates": 2000,
+  "worlds": 32,
+  "guard": true,
+  "frames": 32000000,
+  "seconds": 127.0858723372221,
+  "device": "NVIDIA RTX PRO 5000 72GB Blackwell"
+}
