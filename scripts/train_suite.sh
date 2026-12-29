@@ -7,7 +7,7 @@ root=${ROOT:-runs/suite}
 train() {
     local scenario=$1 algo=$2 seed=$3 updates=$4 batch=$5
     shift 5
-    local dest=$root/$scenario/$algo/$seed
+    local dest=$root/$scenario/${METHOD_DIR:-$algo}/$seed
     local -a resume=()
     if [[ -f $dest/last.npz ]]; then resume=(--resume); fi
     ./mcs-docker -m mcs train --algo "$algo" --seed "$seed" --out "$dest" \
@@ -27,8 +27,18 @@ case "${1:-all}" in
     train hybrid mabptt 31 1500 128 --road --lr 0.0005 --init-actor "$root/road/mappo/31/best.npz" ;;
   roads)
     for method in mappo mabptt; do train road "$method" 31 3000 128 --road; done ;;
+  fleet)
+    args=(--road --drones 4 --cars 4 --radio scheduled)
+    train fleet mabptt 31 4000 96 "${args[@]}"
+    for s in 31 73 211; do train fleet mappo "$s" 4000 96 "${args[@]}"; done
+    for weight in 1 8; do
+      for s in 31 73 211; do
+        if [[ $weight == 1 && $s != 31 ]]; then continue; fi
+        METHOD_DIR=pg$weight train fleet mabptt "$s" 4000 96 --team-pg "$weight" "${args[@]}"
+      done
+    done ;;
   sf)
     for method in mappo mabptt; do train sf "$method" 31 2000 64 --city sf --drones 4 --cars 4; done ;;
-  all) for suite in ppo bptt roads sf radio hybrid; do "$0" "$suite"; done ;;
-  *) echo "Use ppo, bptt, roads, sf, radio, hybrid or all" >&2; exit 2 ;;
+  all) for suite in ppo bptt roads sf radio hybrid fleet; do "$0" "$suite"; done ;;
+  *) echo "Use ppo, bptt, roads, sf, radio, hybrid, fleet or all" >&2; exit 2 ;;
 esac

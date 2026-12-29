@@ -61,7 +61,9 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None):
     validate = episode.validator(world, cfg.validation)
     start, best, training, validation, rows = 0, -np.inf, 0.0, 0.0, []
     if resume:
-        if json.loads(metadata.read_text()) != config:
+        stored = json.loads(metadata.read_text())
+        stored["train"].setdefault("team_pg", 0.0)
+        if stored != config:
             raise ValueError("Resume requires identical training and task settings")
         state = load(latest, state)
         with np.load(latest, allow_pickle=False) as saved:

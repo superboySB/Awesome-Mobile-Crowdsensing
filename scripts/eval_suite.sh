@@ -29,6 +29,17 @@ case "${1:-all}" in
     for profile in sinr scheduled; do
       evaluate_mcs "$profile-fit" --radio "$profile" --policies greedy random "MAPPO=$source_root/$profile/mappo/31/best.npz"
     done ;;
+  fleet)
+    group=$source_root/fleet
+    methods=("MAPPO-31=$group/mappo/31/best.npz" "PG8-31=$group/pg8/31/best.npz"
+      greedy random "Transfer=$kaist/mappo/31/best.npz"
+      "Road=$source_root/road/mappo/31/best.npz" "MA-BPTT=$group/mabptt/31/best.npz"
+      "PG1=$group/pg1/31/best.npz")
+    for s in 73 211; do
+      methods+=("MAPPO-$s=$group/mappo/$s/best.npz" "PG8-$s=$group/pg8/$s/best.npz")
+    done
+    evaluate_mcs fleet --road --radio scheduled --drones 4 --cars 4 --replay --policies "${methods[@]}"
+    ./mcs-docker -m mcs.fleet "$output/fleet" ;;
   hybrid)
     evaluate_mcs hybrid --road --policies "MAPPO=$source_root/road/mappo/31/best.npz" \
       "MAPPO+MA-BPTT=$source_root/hybrid/mabptt/31/best.npz" ;;
@@ -39,6 +50,6 @@ case "${1:-all}" in
   replay)
     evaluate_mcs replay --replay --policies "MAPPO=$kaist/mappo/31/best.npz" greedy \
        "MA-BPTT=$kaist/mabptt/31/best.npz" "IPPO=$kaist/ippo/31/best.npz" random ;;
-  all) for suite in main stress road sf radio hybrid replay; do "$0" "$suite"; done ;;
-  *) echo 'Use main, stress, road, sf, radio, hybrid, replay or all' >&2; exit 2 ;;
+  all) for suite in main stress road sf radio hybrid replay fleet; do "$0" "$suite"; done ;;
+  *) echo 'Use main, stress, road, sf, radio, hybrid, replay, fleet or all' >&2; exit 2 ;;
 esac

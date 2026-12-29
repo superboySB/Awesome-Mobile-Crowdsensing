@@ -4,6 +4,8 @@
 
 在 KAIST 的 92 条真实用户轨迹上，三个种子的 MAPPO 在独立抽取的 256 组起点与应急事件中，平均信息年龄（AoI）为 **3.74 步**，应急响应率 **94.1%**。同条件贪心策略分别为 11.32 步、24.0%。MAPPO 的用电量比贪心高约 3.6%。[逐局结果](release/report/kaist/episodes.csv) · [模型与训练记录](release/kaist) · [下载离线回放](release/report/replay/replay.html)
 
+**4 机 4 车、真实路网和 8 子信道调度** 下，增加团队策略梯度的 MA-BPTT 在三个训练种子上平均响应 **95.92%**，含未响应请求的平均等待为 **9.30 步**。建议从[编队复现实验](#编队实验)开始。[模型](release/fleet/pg8) · [12 种策略的离线回放](release/report/fleet/replay.html) · [分支目录](#6-相关复现)
+
 ![同一测试局中 MAPPO 和贪心策略的航迹](release/report/replay/replay.svg)
 
 ## 1. 先在 CPU 复算一局
@@ -57,7 +59,7 @@ ROOT=runs/suite OUTPUT=runs/retrained scripts/eval_suite.sh all
 ./mcs-docker -m mcs.curves --root runs/suite --out runs/retrained/validation.svg
 ```
 
-训练套件可分为 `ppo`、`bptt`、`roads`、`sf`、`radio`、`hybrid`。不同组可在独立卡上并行，`hybrid` 要等 `roads` 的 MAPPO 完成。每次只向容器暴露显式选择的一张卡，关闭 JAX 预占显存。评测分组见 [eval_suite.sh](scripts/eval_suite.sh)。只测 CPU 可设置 `BACKEND=cpu`。共享服务器先核查 Docker 数据目录和空闲 GPU，把整个项目放到数据盘再运行。禁止把凭据放进构建上下文。
+训练套件可分为 `ppo`、`bptt`、`roads`、`sf`、`radio`、`hybrid`、`fleet`。不同组可在独立卡上并行，`hybrid` 要等 `roads` 的 MAPPO 完成。每次只向容器暴露显式选择的一张卡，关闭 JAX 预占显存。评测分组见 [eval_suite.sh](scripts/eval_suite.sh)。只测 CPU 可设置 `BACKEND=cpu`。共享服务器先核查 Docker 数据目录和空闲 GPU，把整个项目放到数据盘再运行。禁止把凭据放进构建上下文。
 
 ## 3. 数据、动作和通信链路
 
@@ -133,7 +135,39 @@ KAIST 主实验每种算法用种子 31、73、211 各训练 3000 次，每次 1
 
 - [路网微调](release/report/hybrid/summary.json) 从 MAPPO 出发再做 1500 次 MA-BPTT 更新，验证集最优仍是第 0 次。部署该路网任务优先采用 MAPPO。
 - [直接切换同频干扰](release/report/sinr/summary.json) 时 MAPPO 的响应率仅 2.8%。[干扰专项重训](release/report/sinr-fit/summary.json) 后 AoI 22.86、响应率 91.6%。[增加集中信道调度并重训](release/report/scheduled-fit/summary.json) 后 AoI 9.37、响应率 85.0%。改善数据新鲜度与优先响应求助之间存在取舍。
-- [静态 187 点](release/report/static/summary.json)、[全部训练计划](scripts/train_suite.sh) 和 [验证脚本](mcs/verify.py) 随仓库提供。总共 16 个训练运行、618,240,000 个团队时隙。KAIST、路网、旧金山与微调在 RTX PRO 5000 72GB 上完成，通信专项在 RTX 4070 Ti SUPER 上完成。服务器复用了已有且 JAX、NumPy、Optax 版本一致的容器。各组的编译、训练、验证时间分别记录，包含共享设备负载，不能直接用来比较不同 GPU。浮点归约与并行度可使重训权重、临界动作和耗时变化。
+- [静态 187 点](release/report/static/summary.json)、[全部训练计划](scripts/train_suite.sh) 和 [验证脚本](mcs/verify.py) 随仓库提供。含下方编队实验，合计 24 次训练、986,880,000 个团队时隙。KAIST、路网、旧金山与微调在 RTX PRO 5000 72GB 上完成，通信专项在 RTX 4070 Ti SUPER 上完成。服务器复用了已有且 JAX、NumPy、Optax 版本一致的容器。各组的编译、训练、验证时间分别记录，包含共享设备负载，不能直接用来比较不同 GPU。浮点归约与并行度可使重训权重、临界动作和耗时变化。
+
+### 编队实验
+
+真实路网上，四辆车按可行路段移动，四架无人机通过在线车辆中继。92 个移动用户与 3 批各 7 个紧急请求竞争 8 个子信道。信道选择、派单和路口决策有离散跳变，单靠平滑半径传回的梯度很难学会响应求助。这里对 MA-BPTT 加入可选的团队策略梯度。每步按照所有成员实际选择动作的联合对数概率求导，乘以该局从当前时刻起的团队折扣回报与同一步其他 95 局均值之差。回报折扣为 0.94，回报与基线均停止反传。这是两种梯度的加权组合，可能带偏差，硬仿真和前向奖励保持不变。[实现](mcs/learn.py) · [前向与梯度测试](tests_jax/test_learn.py)
+
+```bash
+# 直接使用发布权重和原始评测后端，生成 HTML、GeoJSON 和逐局统计
+BACKEND=cpu scripts/eval_suite.sh fleet
+
+# 从零复训效果最好的配置之一。每轮 96 个环境，每局 120 步
+BACKEND=gpu GPU=0 ./mcs-docker -m mcs train --algo mabptt --team-pg 8 \
+  --drones 4 --cars 4 --road --radio scheduled --updates 4000 --batch 96 \
+  --seed 31 --every 100 --validation 128 --out runs/team
+./mcs-docker -m mcs eval --drones 4 --cars 4 --road --radio scheduled \
+  --count 256 --replay --out runs/team-eval --policies greedy PG8=runs/team/best.npz
+```
+
+全量复训用 `scripts/train_suite.sh fleet`。评测还读取 `kaist` 和 `road` 的 2+2 MAPPO 作为迁移对照，使用自训权重时先跑 `ppo` 和 `roads`。下表采用 CPU 配对评测。策略种子 31 做消融，MAPPO 与 PG8 取 31、73、211 的等权平均。训练在 RTX PRO 5000 72GB 上进行，每个模型 4608 万团队时隙。训练与测试共用 KAIST 用户轨迹。
+
+| 方法 | AoI 步 | 响应率 | 等待步数 | 总用电 kJ |
+|---|---:|---:|---:|---:|
+| 贪心 | 14.61 | 19.1% | 49.38 | 1409 |
+| 直接迁移 2+2 MAPPO | 23.58 | 21.5% | 47.79 | 1423 |
+| 迁移 2+2 路网 MAPPO | 16.30 | 47.3% | 35.89 | 1862 |
+| MA-BPTT，权重 0 | 13.07 | 50.6% | 31.69 | 1414 |
+| MA-BPTT，权重 1 | 8.36 | 86.8% | 14.56 | 1707 |
+| MAPPO | 7.97 | 90.66% | 14.31 | 1842 |
+| MA-BPTT，权重 8（PG8） | 7.87 | 95.92% | 9.30 | 1771 |
+
+PG8 相比 MAPPO 平均多响应 5.26 个百分点，等待缩短 5.02 步，少用 70.7 kJ。与贪心相比仍多用约 26% 电。PG8 每步成功更新的常规用户占 7.75%，接近 8 个子信道的容量限制。[配对估计](release/report/fleet/comparison.json)先按场景取三种子的均值，再从 256 个场景有放回抽样 10,000 次，响应率差的 95% 区间为 4.71 至 5.82 个百分点。该区间只描述这些固定模型在本场景分布上的差异。[逐局数据](release/report/fleet/episodes.csv) · [复算代码](mcs/fleet.py) · [训练日志](release/fleet)
+
+![四机四车在路网约束下的 MAPPO 和 PG8 轨迹](release/report/fleet/replay.svg)
 
 ## 6. 相关复现
 

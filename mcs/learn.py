@@ -21,8 +21,11 @@ class Train:
     window: int = 8
     epochs: int = 3
     minibatches: int = 4
+    team_pg: float = 0.0
 
     def __post_init__(self):
+        if self.team_pg < 0 or (self.team_pg and (self.algo != "mabptt" or self.batch < 2)):
+            raise ValueError("team_pg requires MA-BPTT and at least two independent worlds")
         if (
             min(
                 self.batch,
@@ -145,6 +148,18 @@ def ppo(world, cfg):
     return initial, update
 
 
+def score_correction(rewards, joint_logp):
+    """Score-function gradient using the other worlds as a time-matched baseline.
+
+    Inputs are [world, time]. The forward value is zero. The extra derivative
+    can see discrete assignments that have no useful pathwise derivative.
+    """
+    returns = gae(rewards.T, j.zeros_like(rewards.T), gamma=0.94, lam=1.0).T
+    baseline = (returns.sum(0, keepdims=True) - returns) / (len(returns) - 1)
+    adv = jax.lax.stop_gradient(returns - baseline)
+    return (adv * (joint_logp - jax.lax.stop_gradient(joint_logp))).mean()
+
+
 def mabptt(world, cfg):
     """Pathwise team objective with discrete motion and smooth service boundaries."""
     opt = optimizer(cfg.lr or 0.006, cfg.updates)
@@ -163,14 +178,18 @@ def mabptt(world, cfg):
             # Cut only the beacon feedback derivative. Motion, relay and age
             # dynamics still propagate the effects of earlier team decisions.
             obs = jax.lax.stop_gradient(policy.observe(world, s, options))
-            scores = policy.logits(params, obs, options[1]) + gumbel
+            logits = policy.logits(params, obs, options[1])
+            scores = logits + gumbel
             action = j.argmax(scores, -1)
             probs = jax.nn.softmax(scores / 1.2)
             nxt, reward, *_ = world.advance(s, action, options, probs)
+            if cfg.team_pg:
+                logp = sample_logp(jax.nn.log_softmax(logits), action)
+                return nxt, (reward, logp.sum())
             return nxt, reward
 
         _, rewards = jax.lax.scan(jax.checkpoint(step), world.reset(start), (j.arange(t), noise))
-        return rewards.mean()
+        return rewards if cfg.team_pg else rewards.mean()
 
     @jax.jit
     def update(state, key):
@@ -178,7 +197,11 @@ def mabptt(world, cfg):
         keys = jax.random.split(key, cfg.batch)
 
         def objective(params):
-            return -jax.vmap(simulate, (None, 0))(params, keys).mean()
+            batch = jax.vmap(simulate, (None, 0))(params, keys)
+            if cfg.team_pg:
+                rewards, logp = batch
+                return -rewards.mean() - cfg.team_pg * score_correction(rewards, logp)
+            return -batch.mean()
 
         loss, g = jax.value_and_grad(objective)(actor)
         step, os = opt.update(g, os)

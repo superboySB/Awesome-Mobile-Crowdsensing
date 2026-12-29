@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .fleet import summarize
 from .train import digest, load
 
 
@@ -45,6 +46,13 @@ def verify(root):
                 raise ValueError(path)
             for field in rows[0].keys() - {"method", "index"}:
                 np.testing.assert_allclose(metrics[field], np.mean([float(r[field]) for r in rows]))
+    fleet = root / "report" / "fleet"
+    if fleet.exists():
+        recorded = json.loads((fleet / "comparison.json").read_text())
+        calculated = summarize(fleet / "episodes.csv")
+        for field, result in calculated.items():
+            for statistic, value in result.items():
+                np.testing.assert_allclose(recorded[field][statistic], value, atol=1e-9)
     if referenced != hashes or not models or not reports:
         raise ValueError("Report / actor mismatch")
     print(

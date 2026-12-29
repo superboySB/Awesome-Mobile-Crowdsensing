@@ -95,3 +95,26 @@ def test_mabptt_truncation_changes_gradient_but_not_forward_return(world):
     full = _update(world, "mabptt", window=world.c.horizon)
     np.testing.assert_allclose(short["reward"], full["reward"], atol=1e-6)
     assert not np.isclose(short["gradient"], full["gradient"])
+
+
+def test_team_score_estimator_excludes_self_and_detaches_returns():
+    r = j.array([[1.0, 4.0], [3.0, 2.0]])
+    lp = j.array([[-1.0, -2.0], [-3.0, -4.0]])
+    assert learn.score_correction(r, lp) == 0
+    dr, dp = jax.grad(learn.score_correction, argnums=(0, 1))(r, lp)
+    np.testing.assert_array_equal(dr, 0)
+    np.testing.assert_allclose(dp, [[-0.03, 0.5], [0.03, -0.5]], atol=1e-6)
+    with pytest.raises(ValueError):
+        learn.Train(algo="mabptt", team_pg=1, batch=1)
+
+
+def test_team_score_changes_gradient_on_scheduled_links():
+    world = World(Config(horizon=5, interval=2, limit=12, road=True, radio="scheduled"))
+
+    def run(weight):
+        init, step = learn.mabptt(world, learn.Train(algo="mabptt", batch=4, team_pg=weight))
+        return step(init, jax.random.key(12))[1]
+
+    pure, mixed = run(0.0), run(2.0)
+    np.testing.assert_allclose(pure["reward"], mixed["reward"], atol=1e-5)
+    assert np.isfinite(mixed["gradient"]) and not np.isclose(pure["gradient"], mixed["gradient"])
