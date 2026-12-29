@@ -12,7 +12,7 @@ from .train import digest, load
 def verify(root):
     hashes = set()
     total = 0
-    models = sorted(root.glob("*/*/*/best.npz"))
+    models = sorted(path for path in root.glob("*/*/*/best.npz") if path.parent.name.isdecimal())
     for model in models:
         folder = model.parent
         timing = json.loads((folder / "timing.json").read_text())
