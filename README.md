@@ -1,3 +1,16 @@
+# h/i-MADRL · 双机双车在真实校园路网协同采集
+
+**[打开该实验的完整复现说明](docs/reproduce.md)** · [基座与其他任务](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)
+
+从仓库根目录运行以下命令，再按上方说明评测已发布模型或重新训练。
+
+```bash
+git switch jax-hi-madrl
+./mcs-docker build
+```
+
+<details><summary>展开 JAX 基座文档与通用空地协同实验</summary>
+
 # Mobile Crowdsensing · JAX
 
 两架无人机和两辆车在 30 分钟内持续采集移动用户的数据，同时响应临时出现的求助。车可以沿真实路网行驶，无人机需要就近找到中继车辆。问题是怎样让分散在城市各处的用户保持数据新鲜，又能及时响应突发请求，控制全队能耗。
@@ -138,3 +151,5 @@ KAIST 主实验每种算法用种子 31、73、211 各训练 3000 次，每次 1
 ## 6. 相关复现
 
 [BIT-MCS 公开仓库清单](docs/bit-mcs.md) 固定了核查时的上游提交、入口、数据和许可信息。各项复现独立维护，查看相应分支的 `docs/reproduce.md` 获取该任务的训练、评测和对照结果。原始 WarpDrive 文件仍留在本分支供审计，旧镜像与旧 checkpoint 未在新运行时验证，不应混用旧安装命令或把新分数当作旧论文的直接复测。
+
+</details>
