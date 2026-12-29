@@ -1,0 +1,13 @@
+{
+  "seed": 31,
+  "actors": 32,
+  "rounds": 1500,
+  "antennas": 10,
+  "packet": 5.0,
+  "uavs": 2,
+  "count": 256,
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "sha256": "becaeea7ba347bc67640c8bf298a827e11543e870fe305e6c5abf1738f7ec717",
+  "seconds": 159.5823278860189,
+  "frames": 12000000
+}
