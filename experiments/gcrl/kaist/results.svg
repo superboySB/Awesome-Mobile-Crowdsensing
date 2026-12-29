@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420">
+<rect width="900" height="420" fill="#f9fbfd"/>
+<g fill="#213552" font-family="sans-serif" font-size="15">
+<text x="30" y="38" font-weight="bold" font-size="23">KAIST · AoI (15 s steps) ↓</text>
+<text x="30" y="76">Held-out time block · 64 paired starts</text>
+<text x="530" y="76">Validation · best cycle 16</text>
+<text x="30" y="111">random</text><rect x="135" y="96" width="184.696705489239" height="18" fill="#6284af"/><text x="328.696705489239" y="111">9.77</text><text x="30" y="143">hover</text><rect x="135" y="128" width="230.0" height="18" fill="#6284af"/><text x="374.0" y="143">12.17</text><text x="30" y="175">greedy</text><rect x="135" y="160" width="59.01836090771575" height="18" fill="#6284af"/><text x="203.01836090771576" y="175">3.12</text><text x="30" y="207">beam</text><rect x="135" y="192" width="45.00212278005336" height="18" fill="#6284af"/><text x="189.00212278005336" y="207">2.38</text><text x="30" y="239">initial</text><rect x="135" y="224" width="46.27661876617311" height="18" fill="#6284af"/><text x="190.2766187661731" y="239">2.45</text><text x="30" y="271">static</text><rect x="135" y="256" width="45.03716174416008" height="18" fill="#6284af"/><text x="189.03716174416007" y="271">2.38</text><text x="30" y="303">no_value</text><rect x="135" y="288" width="45.93960640472032" height="18" fill="#6284af"/><text x="189.93960640472034" y="303">2.43</text><text x="30" y="335">shallow</text><rect x="135" y="320" width="49.058441778631405" height="18" fill="#6284af"/><text x="193.0584417786314" y="335">2.60</text><text x="30" y="367">gcrl</text><rect x="135" y="352" width="46.10222807634507" height="18" fill="#0d8367"/><text x="190.10222807634506" y="367">2.44</text>
+<path d="M540,110 V321 H855" fill="none" stroke="#69809d"/>
+<text x="476" y="128">2.659</text><text x="476" y="321">2.442</text>
+<polyline points="540.0,124.0 559.7,320.0 579.4,297.8 599.1,302.3 618.8,260.9 638.4,247.7 658.1,286.1 677.8,267.6 697.5,252.5 717.2,281.4 736.9,284.3 756.6,281.1 776.2,281.7 795.9,263.1 815.6,239.8 835.3,227.8 855.0,298.1" stroke="#0d8367" stroke-width="3" fill="none"/>
+<text x="535" y="346">0</text><text x="650" y="346">Cycle</text><text x="835" y="346">256</text>
+<text x="30" y="403">Full 120-step replay · center start · greedy 3.875 · GCRL 2.436</text>
+</g></svg>

@@ -1,0 +1,185 @@
+{
+  "sha256": "8b98884e5d006cb446cbe3a7b7dc2466c1eb9a6c659132cb1840522f23fd2167",
+  "validation": [
+    {
+      "depth": 2,
+      "width": 5,
+      "rank_bonus": 0.0,
+      "aoi": 2.679630994796753
+    },
+    {
+      "depth": 2,
+      "width": 5,
+      "rank_bonus": 0.05,
+      "aoi": 2.5700578689575195
+    },
+    {
+      "depth": 2,
+      "width": 5,
+      "rank_bonus": 0.1,
+      "aoi": 2.5177197456359863
+    },
+    {
+      "depth": 2,
+      "width": 5,
+      "rank_bonus": 0.2,
+      "aoi": 2.442368745803833
+    },
+    {
+      "depth": 2,
+      "width": 5,
+      "rank_bonus": 0.4,
+      "aoi": 2.4337072372436523
+    },
+    {
+      "depth": 2,
+      "width": 5,
+      "rank_bonus": 0.8,
+      "aoi": 2.461815118789673
+    },
+    {
+      "depth": 3,
+      "width": 6,
+      "rank_bonus": 0.0,
+      "aoi": 2.714447498321533
+    },
+    {
+      "depth": 3,
+      "width": 6,
+      "rank_bonus": 0.05,
+      "aoi": 2.5113792419433594
+    },
+    {
+      "depth": 3,
+      "width": 6,
+      "rank_bonus": 0.1,
+      "aoi": 2.4456238746643066
+    },
+    {
+      "depth": 3,
+      "width": 6,
+      "rank_bonus": 0.2,
+      "aoi": 2.4422554969787598
+    },
+    {
+      "depth": 3,
+      "width": 6,
+      "rank_bonus": 0.4,
+      "aoi": 2.4241113662719727
+    },
+    {
+      "depth": 3,
+      "width": 6,
+      "rank_bonus": 0.8,
+      "aoi": 2.405712127685547
+    },
+    {
+      "depth": 4,
+      "width": 10,
+      "rank_bonus": 0.0,
+      "aoi": 2.468721866607666
+    },
+    {
+      "depth": 4,
+      "width": 10,
+      "rank_bonus": 0.05,
+      "aoi": 2.4470391273498535
+    },
+    {
+      "depth": 4,
+      "width": 10,
+      "rank_bonus": 0.1,
+      "aoi": 2.427734375
+    },
+    {
+      "depth": 4,
+      "width": 10,
+      "rank_bonus": 0.2,
+      "aoi": 2.421875
+    },
+    {
+      "depth": 4,
+      "width": 10,
+      "rank_bonus": 0.4,
+      "aoi": 2.3840866088867188
+    },
+    {
+      "depth": 4,
+      "width": 10,
+      "rank_bonus": 0.8,
+      "aoi": 2.3860678672790527
+    },
+    {
+      "depth": 5,
+      "width": 16,
+      "rank_bonus": 0.0,
+      "aoi": 2.441462993621826
+    },
+    {
+      "depth": 5,
+      "width": 16,
+      "rank_bonus": 0.05,
+      "aoi": 2.4021739959716797
+    },
+    {
+      "depth": 5,
+      "width": 16,
+      "rank_bonus": 0.1,
+      "aoi": 2.4138362407684326
+    },
+    {
+      "depth": 5,
+      "width": 16,
+      "rank_bonus": 0.2,
+      "aoi": 2.3858413696289062
+    },
+    {
+      "depth": 5,
+      "width": 16,
+      "rank_bonus": 0.4,
+      "aoi": 2.404240369796753
+    },
+    {
+      "depth": 5,
+      "width": 16,
+      "rank_bonus": 0.8,
+      "aoi": 2.4015228748321533
+    },
+    {
+      "depth": 4,
+      "width": 24,
+      "rank_bonus": 0.0,
+      "aoi": 2.3958051204681396
+    },
+    {
+      "depth": 4,
+      "width": 24,
+      "rank_bonus": 0.05,
+      "aoi": 2.42043137550354
+    },
+    {
+      "depth": 4,
+      "width": 24,
+      "rank_bonus": 0.1,
+      "aoi": 2.402796745300293
+    },
+    {
+      "depth": 4,
+      "width": 24,
+      "rank_bonus": 0.2,
+      "aoi": 2.4182801246643066
+    },
+    {
+      "depth": 4,
+      "width": 24,
+      "rank_bonus": 0.4,
+      "aoi": 2.397984743118286
+    },
+    {
+      "depth": 4,
+      "width": 24,
+      "rank_bonus": 0.8,
+      "aoi": 2.426687240600586
+    }
+  ]
+}

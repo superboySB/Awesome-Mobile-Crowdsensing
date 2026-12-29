@@ -1,0 +1,25 @@
+{
+  "world": {
+    "campus": "purdue",
+    "drones": 2,
+    "mcl": 117
+  },
+  "training": {
+    "seed": 1,
+    "cycles": 256,
+    "warmup": 4,
+    "batch": 4,
+    "replay": 48,
+    "updates": 32,
+    "samples": 64,
+    "every": 16,
+    "target": 8,
+    "validation": 16,
+    "lr": 0.001,
+    "depth": 2,
+    "width": 5,
+    "rank_bonus": 0.2
+  },
+  "sha256": "6472f130e561b6b79ebd6a133db61e88c207215123841f7b9b84068df0a636a8",
+  "validation_seed": 80317
+}

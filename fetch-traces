@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p runs/traces
+exec docker run --rm --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
+    -v "$PWD/gcrl:/work/gcrl:ro" -v "$PWD/runs/traces:/work/runs/traces" \
+    -w /work --entrypoint python "${MCS_IMAGE:-mcs-jax:cpu}" -m gcrl.data
