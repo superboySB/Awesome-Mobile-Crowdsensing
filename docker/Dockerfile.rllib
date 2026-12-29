@@ -1,0 +1,8 @@
+FROM mcs-jax:cpu
+ENV RAY_USAGE_STATS_ENABLED=0
+COPY docker/requirements-rllib.lock /opt/mcs/
+RUN --mount=type=cache,target=/tmp/.cache/pip \
+    python -m pip install --only-binary=:all: -c /opt/mcs/requirements-cpu.lock -r /opt/mcs/requirements-rllib.lock \
+    && python -m pip check \
+    && python -c "from ray.rllib.env.multi_agent_env import MultiAgentEnv"
+CMD ["python", "-m", "mcs.rllib_env"]

@@ -1,0 +1,232 @@
+"""One air-ground team, in metres, joules and 15 s slots. Batch with jax.vmap."""
+from dataclasses import dataclass
+from typing import NamedTuple
+
+import jax
+import jax.numpy as j
+import numpy as np
+
+from .data import load_scene
+
+DT = 15
+DIR = ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
+
+
+@dataclass(frozen=True)
+class Config:
+    city: str = "kaist"
+    mode: str = "mobile"
+    horizon: int = 120
+    limit: int = 0
+    drones: int = 2
+    cars: int = 2
+    interval: int = 30
+    road: bool = False
+    road_map: int = 0
+    relay: float = 500.0  # 0 = direct uplink
+    battery: float = 359640.0
+    charging: bool = False
+    radio: str = "range"
+    pd: bool = False
+    jitter: float = 0.12
+    data_seed: int = 0
+
+    @property
+    def agents(self):
+        return self.drones + self.cars
+
+    @property
+    def threshold(self):
+        return 10 if self.city == "kaist" else 30
+
+    def __post_init__(self):
+        if min(self.drones, self.cars, self.interval, self.relay, self.jitter) < 0 or not self.agents:
+            raise ValueError("Need at least one vehicle and nonnegative parameters")
+        if self.battery <= 0 or self.horizon < 1 or self.jitter > .5:
+            raise ValueError("Invalid battery, horizon or jitter")
+        if self.radio not in ("range", "sinr"):
+            raise ValueError("Unknown radio")
+
+
+class State(NamedTuple):
+    t: jax.Array
+    pos: jax.Array
+    velocity: jax.Array
+    node: jax.Array
+    energy: jax.Array
+    age: jax.Array
+    source_age: jax.Array
+    events: jax.Array
+    served: jax.Array
+    wait: jax.Array
+
+
+def distance(x):
+    return j.sqrt(j.sum(x * x, -1) + 1e-8)
+
+
+def straight(hard, smooth):
+    """Exactly hard in the forward pass, with the surrogate Jacobian in reverse."""
+    return jax.lax.stop_gradient(hard) + (smooth - jax.lax.stop_gradient(smooth))
+
+
+def energy_cost(drone, travelled):
+    """Rotorcraft and car power from crowd_sim_step.cu, with nonnegative dwell."""
+    v = 18.
+    ratio = v**2 / (2 * 4.03**2)
+    flight = (79.8563 * (1 + 3 * (v / 120)**2)
+              + 88.6279 * (np.sqrt(1 + ratio**2) - ratio)**.5
+              + .5 * .6 * 1.225 * .05 * .503 * v**3)
+    move = j.minimum(travelled / j.where(drone, v, 8.), DT)
+    return j.where(drone, flight, (17.49 + 7.4) * 8) * move + j.where(
+        drone, 79.8563 + 88.6279, 17.49) * (DT - move)
+
+
+def crosses(start, end, boxes):
+    """Closed segment / axis-aligned box intersection, including corner contacts."""
+    delta = (end - start)[..., None, :]
+    inset = start[..., None, :]
+    parallel = delta == 0
+    safe = j.where(parallel, 1., delta)
+    lo, hi = boxes[:, :2], boxes[:, 2:]
+    a, b = (lo - inset) / safe, (hi - inset) / safe
+    near = j.where(parallel, -j.inf, j.minimum(a, b)).max(-1)
+    far = j.where(parallel, j.inf, j.maximum(a, b)).min(-1)
+    miss = (parallel & ((inset < lo) | (inset > hi))).any(-1)
+    return ((j.maximum(near, 0) <= j.minimum(far, 1)) & ~miss).any(-1)
+
+
+class World:
+    def __init__(self, config=Config(), scene=None):
+        c = self.c = config
+        if scene is None:
+            scene = load_scene(c.city, c.mode, c.horizon, c.limit, c.data_seed, road_map=c.road_map)
+        self.map = jax.tree.map(j.asarray, scene)
+        self.n = scene.xy.shape[1]
+        self.air = j.arange(c.agents) < c.drones
+        self.speed = j.where(self.air, 18., 8.)
+        self.radius = j.where(self.air, 200., 200.) if c.city == "kaist" else j.where(self.air, 500., 250.)
+        self.when = j.repeat(j.arange(c.interval, c.horizon, c.interval, dtype=j.int32),
+                             max(1, c.agents - 1)) if c.interval else j.zeros(0, j.int32)
+        self.e = self.when.size
+        dirs = j.asarray(DIR, j.float32)
+        self.steps = self.speed[:, None, None] * DT * dirs[None] / j.maximum(distance(dirs), 1.)[:, None]
+        centers = scene.extent * np.array([[.5, .5], [.2, .2], [.2, .8], [.8, .2], [.8, .8]])
+        if c.road:
+            centers = scene.nodes[np.linalg.norm(scene.nodes[None] - centers[:, None], axis=-1).argmin(1)]
+        self.stations = j.asarray(centers, j.float32) if c.charging else j.zeros((0, 2))
+
+    @property
+    def mixed(self):
+        return self.c.drones > 0 and self.c.cars > 0 and self.c.relay > 0
+
+    def reset(self, key):
+        c, m = self.c, self.map
+        k, e = jax.random.split(key)
+        pos = (.5 + c.jitter * jax.random.uniform(k, (c.agents, 2), minval=-1., maxval=1.)) * m.extent
+        if m.zones.size:
+            pos = j.where((self.air & crosses(pos, pos, m.zones))[:, None], m.extent * .5, pos)
+        node = j.zeros(c.cars, j.int32)
+        if c.road and c.cars:
+            node = distance(pos[c.drones:, None] - m.nodes).argmin(-1)
+            pos = j.concatenate((pos[:c.drones], m.nodes[node]))
+        return State(j.array(0, j.int32), pos, j.zeros_like(pos), node, j.full(c.agents, c.battery, j.float32),
+                     j.ones(self.n), j.ones(self.n), jax.random.uniform(e, (self.e, 2)) * m.extent,
+                     j.zeros(self.e), j.zeros(self.e))
+
+    def pending(self, s):
+        return (s.t >= self.when) * (1 - s.served)
+
+    def options(self, s):
+        """Endpoint, valid mask and propulsive cost of each action before sampling."""
+        c, m, d = self.c, self.map, self.c.drones
+        step = self.steps
+        if c.pd:
+            # Saturated discrete proportional position / derivative velocity feedback.
+            delta = .9 * step - .15 * DT * s.velocity[:, None]
+            step = j.where(self.air[:, None, None], delta / j.maximum(
+                1., distance(delta) / (18 * DT))[..., None], step)
+            step = step.at[:, 0].set(0.)
+        dest = s.pos[:, None] + step
+        if c.road and c.cars:
+            dest = j.concatenate((dest[:d], m.nodes[m.neighbors[s.node]]))
+        valid = ((dest >= 0) & (dest <= m.extent)).all(-1)
+        if m.zones.size:
+            valid &= ~(self.air[:, None] & crosses(s.pos[:, None], dest, m.zones))
+        travel = distance(dest - s.pos[:, None])
+        cost = energy_cost(self.air[:, None], travel)
+        valid &= (travel > .01) & (cost <= s.energy[:, None])
+        return dest, valid.at[:, 0].set(True), cost
+
+    def station_distance(self, x):
+        return distance(x[..., None, :] - self.stations).min(-1)
+
+    def advance(self, s, action, options=None, probs=None):
+        """Choose one valid action per vehicle. An illegal request becomes hold."""
+        c, m, d = self.c, self.map, self.c.drones
+        dest, mask, costs = self.options(s) if options is None else options
+        idx = j.arange(c.agents)
+        act = j.where((action >= 0) & (action < 9) & mask[idx, action], action, 0)
+        pos, cost = dest[idx, act], costs[idx, act]
+        if probs is not None:
+            mix = straight(jax.nn.one_hot(act, 9), probs)
+            # Keep translation gradients between discrete road junctions.
+            delta = jax.lax.stop_gradient(dest - s.pos[:, None])
+            pos = straight(pos, s.pos + (mix[..., None] * delta).sum(1))
+            cost = (costs * mix).sum(1)
+        node = m.neighbors[s.node, act[d:]] if c.road else s.node
+        charging = ((act == 0) & (self.station_distance(pos) <= 100.)) if c.charging else j.zeros_like(act, bool)
+        live = (s.energy >= cost) & ~charging
+        used = j.where(charging, 0., j.minimum(s.energy, cost))
+        energy = j.minimum(c.battery, s.energy - used + charging * (DT * 1500.))
+        pending = self.pending(s)
+        targets = j.concatenate((m.xy[s.t + 1], s.events))
+        dist = distance(pos[:, None] - targets)
+        relay = j.zeros((d, c.cars), bool)
+        link = live
+        if self.mixed:
+            r = j.where(live[None, d:], distance(pos[:d, None] - pos[d:]), 1e6)
+            nearest = r.min(-1)
+            link = live & j.concatenate((nearest <= c.relay, j.ones(c.cars, bool)))
+            relay = (r.argmin(-1)[:, None] == j.arange(c.cars)) & link[:d, None]
+        possible = (dist <= self.radius[:, None]) & link[:, None]
+        if c.radio == "sinr":
+            from .radio import uplink
+            active = j.concatenate((m.arrivals[s.t] | (s.age > s.source_age), pending > 0))
+            possible &= active[None]
+            possible, _ = uplink(dist, possible, d, c.city)
+        ok = possible.any(0)
+        owner = j.where(possible, dist, j.inf).argmin(0)
+        hits = ok.astype(j.float32)
+        if probs is not None:
+            gate = live.astype(j.float32)
+            if self.mixed:
+                gate = gate.at[:d].multiply(jax.nn.sigmoid((c.relay - nearest) / 65.))
+            soft = jax.nn.sigmoid((self.radius[:, None] - dist) / 48.) * gate[:, None]
+            hits = straight(hits, 1 - j.prod(1 - soft, 0))
+        source_age = j.where(m.arrivals[s.t], 1., s.source_age + 1)
+        gain = (s.age + 1 - source_age) * hits[:self.n]
+        age = s.age + 1 - gain
+        responded = pending * hits[self.n:]
+        nxt = State(s.t + 1, pos, (pos - s.pos) / DT, node, energy, age, source_age,
+                    s.events, s.served + responded, s.wait + pending)
+        delivered = j.concatenate((gain > 0, responded > 0))
+        links = (idx[:, None] == owner) & delivered
+        # Each new sample is credited exactly once. Relay credit is separate.
+        weighted = gain * m.weights
+        local = links[:, :self.n] @ weighted / self.n + links[:, self.n:].sum(-1) * .5
+        local = local.at[d:].add(local[:d] @ relay)
+        stats = dict(aoi=age.mean(), violation=(age > c.threshold).mean(),
+                     freshness=1 - (j.minimum(age / c.threshold, 1.)**2).mean(),
+                     coverage=(gain > 0).mean(), energy=used.sum() / 1000,
+                     pending=pending.sum(), replies=responded.sum(), alive=(energy > 0).mean(),
+                     connected=link.mean(), collected=(gain > 0).sum(),
+                     weighted_aoi=j.average(age, weights=m.weights))
+        reward = (weighted.sum() / m.weights.sum() - .025 * stats["weighted_aoi"]
+                  - .12 * pending.sum() + 1.5 * stats["replies"] - .008 * stats["energy"])
+        if self.e:
+            # Progress toward active calls, including calls outside sensing range.
+            before = distance(s.pos[:, None] - s.events).min(0)
+            progress = (before - dist[:, self.n:].min(0)) / 270.
+            reward += .25 * (progress * pending).sum()
+        return nxt, reward, local, stats, links, relay & links[:d].any(-1, keepdims=True)

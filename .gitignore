@@ -164,3 +164,5 @@ saved_data/
 wandb/
 mymovie.mp4
 logs.html
+/runs/
+/.ruff_cache/

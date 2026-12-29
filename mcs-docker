@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+backend=${BACKEND:-cpu}
+image=${MCS_IMAGE:-mcs-jax:$backend}
+case "$backend" in
+  cpu) flags=(-e JAX_PLATFORMS=cpu) ;;
+  gpu) flags=(--gpus "device=${GPU:-0}" -e JAX_PLATFORMS=cuda) ;;
+  *) echo 'BACKEND must be cpu or gpu' >&2; exit 2 ;;
+esac
+if [[ ${1:-} == build ]]; then
+  exec docker build --build-arg "BACKEND=$backend" -t "$image" .
+fi
+mkdir -p runs
+exec docker run --rm --user "$(id -u):$(id -g)" --network none --log-driver none \
+  --read-only --tmpfs /tmp:exec,size=2g -v "$PWD:/work:ro" -v "$PWD/runs:/work/runs" \
+  -w /work "${flags[@]}" --entrypoint python "$image" "$@"
