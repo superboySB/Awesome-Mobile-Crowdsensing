@@ -23,10 +23,12 @@ case "${1:-all}" in
     for s in 31 73 211; do train kaist mabptt "$s" 3000 128; done ;;
   radio)
     for profile in sinr scheduled; do train "$profile" mappo 31 2500 96 --radio "$profile"; done ;;
+  hybrid)
+    train hybrid mabptt 31 1500 128 --road --lr 0.0005 --init-actor "$root/road/mappo/31/best.npz" ;;
   roads)
     for method in mappo mabptt; do train road "$method" 31 3000 128 --road; done ;;
   sf)
     for method in mappo mabptt; do train sf "$method" 31 2000 64 --city sf --drones 4 --cars 4; done ;;
-  all) for suite in ppo bptt roads sf radio; do "$0" "$suite"; done ;;
-  *) echo "Use ppo, bptt, roads, sf, radio or all" >&2; exit 2 ;;
+  all) for suite in ppo bptt roads sf radio hybrid; do "$0" "$suite"; done ;;
+  *) echo "Use ppo, bptt, roads, sf, radio, hybrid or all" >&2; exit 2 ;;
 esac

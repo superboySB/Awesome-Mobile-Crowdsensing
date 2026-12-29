@@ -45,7 +45,7 @@ def load(path, template=None):
         return jax.tree.unflatten(tree, arrays)
 
 
-def train(world, cfg, directory, resume=False, until=None):
+def train(world, cfg, directory, resume=False, until=None, init_actor=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=resume)
     config = {"world": asdict(world.c), "train": asdict(cfg)}
@@ -55,6 +55,9 @@ def train(world, cfg, directory, resume=False, until=None):
     if until is not None and not 0 < until <= cfg.updates:
         raise ValueError("until must be in the planned training interval")
     state, update = learn.build(world, cfg)
+    if init_actor:
+        config["init_actor_sha256"] = digest(init_actor)
+        state = (load(init_actor), *state[1:])
     validate = episode.validator(world, cfg.validation)
     start, best, training, validation, rows = 0, -np.inf, 0.0, 0.0, []
     if resume:

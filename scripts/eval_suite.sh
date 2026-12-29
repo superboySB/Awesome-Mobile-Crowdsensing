@@ -29,6 +29,9 @@ case "${1:-all}" in
     for profile in sinr scheduled; do
       evaluate_mcs "$profile-fit" --radio "$profile" --policies greedy random "MAPPO=$source_root/$profile/mappo/31/best.npz"
     done ;;
+  hybrid)
+    evaluate_mcs hybrid --road --policies "MAPPO=$source_root/road/mappo/31/best.npz" \
+      "MAPPO+MA-BPTT=$source_root/hybrid/mabptt/31/best.npz" ;;
   road|sf)
     if [[ $1 == road ]]; then args=(--road); else args=(--city sf --drones 4 --cars 4); fi
     evaluate_mcs "$1" "${args[@]}" --policies greedy random \
@@ -36,6 +39,6 @@ case "${1:-all}" in
   replay)
     evaluate_mcs replay --replay --policies "MAPPO=$kaist/mappo/31/best.npz" greedy \
        "MA-BPTT=$kaist/mabptt/31/best.npz" "IPPO=$kaist/ippo/31/best.npz" random ;;
-  all) for suite in main stress road sf radio replay; do "$0" "$suite"; done ;;
-  *) echo 'Use main, stress, road, sf, radio, replay or all' >&2; exit 2 ;;
+  all) for suite in main stress road sf radio hybrid replay; do "$0" "$suite"; done ;;
+  *) echo 'Use main, stress, road, sf, radio, hybrid, replay or all' >&2; exit 2 ;;
 esac

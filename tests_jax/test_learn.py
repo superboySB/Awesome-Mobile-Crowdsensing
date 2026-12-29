@@ -59,7 +59,8 @@ def test_batched_evaluation_matches_individual_episode_and_trace(world):
         assert actions.shape == (world.c.horizon, world.c.agents)
         assert not (links.sum(axis=1) > 1).any()
         assert relay.shape == (world.c.horizon, world.c.drones, world.c.cars)
-        np.testing.assert_allclose(stats["energy"], steps["energy"].sum())
+        # Fused and separate GPU reductions may differ by one float32 ULP.
+        np.testing.assert_allclose(stats["energy"], steps["energy"].sum(), rtol=5e-7)
         np.testing.assert_allclose(stats["aoi"], states.age.mean())
         np.testing.assert_allclose(stats["delay"], states.wait[-1].mean())
         np.testing.assert_allclose(stats["response"], states.served[-1].mean())

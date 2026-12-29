@@ -46,6 +46,7 @@ def main():
         if name == "train":
             options(p, Train)
             p.add_argument("--resume", action="store_true")
+            p.add_argument("--init-actor", type=Path, help="warm-start the actor with a fresh optimizer")
             p.add_argument("--until", type=int, help="stop at an update without changing the LR schedule")
         if name == "eval":
             p.add_argument(
@@ -62,7 +63,7 @@ def main():
     if args.command == "train":
         from .train import train
 
-        train(world, config(args, Train), args.out, args.resume, args.until)
+        train(world, config(args, Train), args.out, args.resume, args.until, args.init_actor)
     elif args.command == "eval":
         from .report import paired
 
