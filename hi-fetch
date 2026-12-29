@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+mkdir -p runs
+exec docker run --rm --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --network host -v "$PWD:/work:ro" -v "$PWD/runs:/work/runs" -w /work "${MCS_IMAGE:-mcs-jax:cpu}" python -B -m hi.fetch

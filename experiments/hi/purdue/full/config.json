@@ -1,0 +1,14 @@
+{
+  "city": "purdue",
+  "seed": 31,
+  "worlds": 64,
+  "updates": 1000,
+  "actions": 20,
+  "moving": false,
+  "eoi": true,
+  "hcopo": true,
+  "device": "NVIDIA RTX PRO 5000 72GB Blackwell",
+  "seconds": 61.059232806786895,
+  "team_steps": 6400000,
+  "sha256": "3c6aae936a81bd104f18bcf1ec9311db4158c83505cd665c0bca83bff3034c50"
+}
