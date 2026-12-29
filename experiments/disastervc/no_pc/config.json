@@ -1,0 +1,24 @@
+{
+  "scene": {
+    "drones": 3,
+    "points": 96,
+    "snr_db": 4.0,
+    "battery": 185.0,
+    "terrain_seed": 21
+  },
+  "training": {
+    "seed": 1,
+    "blocks": 600,
+    "batch": 12,
+    "visits": 3,
+    "slots": 4,
+    "heads": 4,
+    "target": 1,
+    "pixel": 0.0,
+    "lr": 0.0007,
+    "entropy": 0.01,
+    "every": 20,
+    "validation": 32
+  },
+  "validation_seed": 80317
+}
