@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>jPPO + ConvNTM · 双机协作回放</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui,sans-serif;margin:auto;max-width:1140px;padding:18px;background:#f4f7f8;color:#193349}h1{font-size:26px;margin:8px 0}p{margin:8px 0 18px;color:#486576}main,nav{display:flex;gap:18px;align-items:center}section{padding:14px;border:1px solid #dde4e7;background:white;border-radius:12px;flex:1;min-width:0}button,select{font:inherit;border:1px solid #b5c7cf;border-radius:5px;padding:6px;background:white;color:inherit}button{cursor:pointer;color:white;background:#077e78;padding:7px 18px}select{width:100%}canvas{width:100%;display:block;margin:14px 0;background:#f9fbfc}nav{margin:16px 0;position:sticky;top:0;padding:10px;background:#f4f7f8}input{flex:1;min-width:0;accent-color:#077e78}output{min-width:70px}dl{margin:0;display:grid;grid-template-columns:repeat(3,1fr);row-gap:14px}dt{font-size:12px;color:#526c80}dd{margin:0;font-variant-numeric:tabular-nums;font-size:18px;font-weight:650}@media(max-width:650px){main{display:block}section{margin-bottom:14px}nav{gap:8px;padding:4px}body{padding:10px}}
+</style>
+<h1>jPPO + ConvNTM · 双机协作回放</h1>
+<p>原始 16 × 16 地图，256 个采集点。圆点大小表示剩余数据量，浅色圆环表示采集范围。金色圈为充电区，数字显示电量与当前模式，C 表示充电，S 表示采集。</p>
+<nav><button id="play">播放</button><input id="time" aria-label="时隙" type="range" min="0" max="500" value="100"><output id="tick"></output></nav>
+<main></main>
+<p>回放使用同一个初始场景。随机策略取首次运行，统计汇总使用 64 次随机抽样。补给量为两机累计实际充电量。</p>
+<script>
+const data=/*DATA*/;
+const labels={random:"均匀随机",collect:"只采集",rule:"低电量规则",initial:"未训练",reset:"每步清空记忆",jppo:"jPPO + ConvNTM"};
+const metrics={collection:"采集率",fairness:"Jain 公平性",efficiency:"能效",energy:"消耗",charged:"累计补给",refills:"补给次数"};
+const slider=document.querySelector("#time"),play=document.querySelector("#play");
+function panel(label){
+  const el=document.createElement("section");
+  document.querySelector("main").append(el);
+  el.innerHTML='<select aria-label="控制器"></select><canvas width="800" height="800"></canvas><dl></dl>';
+  const select=el.querySelector("select"),ctx=el.querySelector("canvas").getContext("2d");
+  for(const id of Object.keys(data.traces))select.add(new Option(labels[id],id));
+  select.value=label;select.onchange=render;
+  function circle(x,y,r,fill,stroke=fill){
+    ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=.02;ctx.stroke();
+  }
+  return t=>{
+    const a=data.traces[select.value],r=Array(data.points.length).fill(5);
+    for(const [frame,id,val] of a.changes){if(frame>t)break;r[id]=val}
+    ctx.setTransform(50,0,0,-50,0,800);ctx.clearRect(0,0,16,16);
+    ctx.fillStyle="#8797a4";for(const rect of data.walls)ctx.fillRect(...rect);
+    data.points.forEach(([x,y,v],i)=>circle(x,y,r[i] ? .042+.11*Math.sqrt(r[i]*v/5):.035,r[i]?"#25384d":"#ccd8dd"));
+    for(let k=0;k<data.stations.length;k++){
+      const [x,y]=data.stations[k];circle(x,y,1.1,"#eeb72536","#997737");
+    }
+    ["#077e78","#d35d22"].forEach((c,i)=>{
+      ctx.beginPath();ctx.moveTo(...a.pos[0][i]);for(let j=1;j<=t;j++)ctx.lineTo(...a.pos[j][i]);ctx.lineWidth=.065;ctx.strokeStyle=c;ctx.stroke();
+      circle(...a.pos[t][i],data.radius,c+"16",c);circle(...a.pos[t][i],.15,c);
+      ctx.save();ctx.scale(1,-1);ctx.font="bold .44px system-ui";ctx.fillStyle=c;ctx.fillText(a.energy[t][i].toFixed(1)+(a.mode[t][i]?" C":" S"),a.pos[t][i][0]-.5,-a.pos[t][i][1]-.3);ctx.restore();
+    });
+    el.querySelector("dl").innerHTML=Object.keys(metrics).map(k=>{
+      const val=a.series[k][t],v=["collection"].includes(k)?(val*100).toFixed(1)+"%":val.toFixed(k==="refills"?0:3);
+      return "<div><dt>"+metrics[k]+"</dt><dd>"+v+"</dd></div>";
+    }).join("");
+  }
+}
+const panels=[panel("rule"),panel("jppo")];
+function render(){
+  const t=Number(slider.value);panels.forEach(f=>f(t));document.querySelector("#tick").value=t+" / 500";
+}
+let timer=null;
+slider.oninput=render;
+play.onclick=()=>{
+  if(timer){clearInterval(timer);timer=null;play.textContent="播放";return}
+  if(Number(slider.value)>=500)slider.value=0;
+  play.textContent="暂停";timer=setInterval(()=>{slider.value=Number(slider.value)+1;render();if(Number(slider.value)===500)play.click()},60);
+};
+render();
+</script>
+</html>
