@@ -12,8 +12,9 @@ def options(parser, cls):
     choices = {
         "city": ("kaist", "sf"),
         "mode": ("mobile", "fixed", "random", "static", "arrival"),
-        "algo": ("mappo", "ippo", "mabptt"),
+        "algo": ("mappo", "ippo", "mabptt", "a2c"),
         "radio": ("range", "sinr", "scheduled"),
+        "staging": ("central", "area", "connected"),
     }
     for field in fields(cls):
         flag = "--" + field.name.replace("_", "-")

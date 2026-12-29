@@ -24,6 +24,7 @@ class Config:
     interval: int = 30
     road: bool = False
     road_map: int = 0
+    staging: str = "central"
     relay: float = 500.0  # 0 = direct uplink
     battery: float = 359640.0
     charging: bool = False
@@ -41,6 +42,10 @@ class Config:
         return 10 if self.city == "kaist" else 30
 
     def __post_init__(self):
+        if self.staging not in ("central", "area", "connected"):
+            raise ValueError("Unknown staging policy")
+        if self.staging != "central" and not (self.road and self.cars and self.city == "kaist"):
+            raise ValueError("Vehicle staging requires KAIST roads and at least one car")
         if min(self.drones, self.cars, self.interval, self.relay, self.jitter) < 0 or not self.agents:
             raise ValueError("Need at least one vehicle and nonnegative parameters")
         if self.battery <= 0 or self.horizon < 1 or self.jitter > 0.5:
@@ -127,13 +132,31 @@ class World:
         # A shortest-path table for the KAIST action features. Keep the
         # static graph outside the scan. SF uses its Manhattan grid directly.
         self.road_steps = None
-        if c.road and c.city == "kaist" and c.cars and self.e:
+        self.start_nodes = None
+        if c.road and c.city == "kaist" and c.cars and (self.e or c.staging != "central"):
             from scipy.sparse import csr_matrix
             from scipy.sparse.csgraph import shortest_path
 
             a, b = scene.edges.T
             graph = csr_matrix((np.ones(len(a)), (a, b)), shape=(len(scene.nodes),) * 2)
             self.road_steps = j.asarray(shortest_path(graph, directed=False, unweighted=True), j.float32)
+            if c.staging != "central":
+                from .deployment import sites
+
+                radius = (
+                    max(float(self.radius[-1]), float(self.radius[0]) + c.relay)
+                    if self.mixed
+                    else float(self.radius[-1])
+                )
+                steps = np.asarray(self.road_steps)
+                eligible = None
+                if c.staging == "connected":
+                    eligible = np.isfinite(steps).sum(1) >= 3
+                    if c.charging:
+                        eligible &= np.asarray(self.station_distance(self.map.nodes)) > 100.0
+                self.start_nodes = j.asarray(
+                    sites(scene.nodes, scene.extent, steps, c.cars, radius, eligible)
+                )
 
     @property
     def mixed(self):
@@ -147,7 +170,11 @@ class World:
             pos = j.where((self.air & crosses(pos, pos, m.zones))[:, None], m.extent * 0.5, pos)
         node = j.zeros(c.cars, j.int32)
         if c.road and c.cars:
-            node = distance(pos[c.drones :, None] - m.nodes).argmin(-1)
+            node = (
+                distance(pos[c.drones :, None] - m.nodes).argmin(-1)
+                if self.start_nodes is None
+                else self.start_nodes
+            )
             pos = j.concatenate((pos[: c.drones], m.nodes[node]))
         return State(
             j.array(0, j.int32),

@@ -63,6 +63,7 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None):
     if resume:
         stored = json.loads(metadata.read_text())
         stored["train"].setdefault("team_pg", 0.0)
+        stored["world"].setdefault("staging", "central")
         if stored != config:
             raise ValueError("Resume requires identical training and task settings")
         state = load(latest, state)

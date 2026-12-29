@@ -118,3 +118,10 @@ def test_team_score_changes_gradient_on_scheduled_links():
     pure, mixed = run(0.0), run(2.0)
     np.testing.assert_allclose(pure["reward"], mixed["reward"], atol=1e-5)
     assert np.isfinite(mixed["gradient"]) and not np.isclose(pure["gradient"], mixed["gradient"])
+
+
+def test_a2c_consumes_each_on_policy_batch_once(world):
+    cfg = learn.Train(algo="a2c", epochs=3, minibatches=7, batch=3, updates=2)
+    assert (cfg.epochs, cfg.minibatches) == (1, 1)
+    stats = _update(world, "a2c")
+    assert stats["entropy"] > 0 and stats["critic"] > 0 and stats["kl"] == 0

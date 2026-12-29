@@ -24,6 +24,10 @@ class Train:
     team_pg: float = 0.0
 
     def __post_init__(self):
+        if self.algo == "a2c":
+            # A2C consumes the fresh batch exactly once.
+            object.__setattr__(self, "epochs", 1)
+            object.__setattr__(self, "minibatches", 1)
         if self.team_pg < 0 or (self.team_pg and (self.algo != "mabptt" or self.batch < 2)):
             raise ValueError("team_pg requires MA-BPTT and at least two independent worlds")
         if (
@@ -62,7 +66,7 @@ def sample_logp(logp, actions):
     return j.take_along_axis(logp, actions[..., None], -1)[..., 0]
 
 
-def ppo(world, cfg):
+def actor_critic(world, cfg):
     central = cfg.algo == "mappo"
     t, a = world.c.horizon, world.c.agents
     count = t * a * cfg.batch
@@ -97,10 +101,13 @@ def ppo(world, cfg):
 
     def loss(actor, obs, mask, act, old, adv):
         lp = jax.nn.log_softmax(policy.logits(actor, obs, mask))
+        entropy = -(j.exp(lp) * lp).sum(-1).mean()
+        if cfg.algo == "a2c":
+            policy_loss = -(sample_logp(lp, act) * adv).mean()
+            return policy_loss - 0.01 * entropy, (entropy, j.array(0.0))
         diff = sample_logp(lp, act) - old
         ratio = j.exp(j.clip(diff, -15, 15))
         clipped = j.minimum(adv * ratio, adv * j.clip(ratio, 0.8, 1.2))
-        entropy = -(j.exp(lp) * lp).sum(-1).mean()
         return -clipped.mean() - 0.01 * entropy, (entropy, (ratio - 1 - diff).mean())
 
     @jax.jit
@@ -116,9 +123,12 @@ def ppo(world, cfg):
         flat = jax.tree.map(
             lambda y: y.reshape(count, *y.shape[3:]), (obs, mask, x, actions, old, adv, target)
         )
-        index = jax.vmap(lambda k: jax.random.permutation(k, count))(
-            jax.random.split(order, cfg.epochs)
-        ).reshape(cfg.epochs * cfg.minibatches, -1)
+        if cfg.algo == "a2c":
+            index = j.arange(count)[None]
+        else:
+            index = jax.vmap(lambda k: jax.random.permutation(k, count))(
+                jax.random.split(order, cfg.epochs)
+            ).reshape(cfg.epochs * cfg.minibatches, -1)
 
         def minibatch(state, ids):
             pi, vf, pstate, vstate = state
@@ -215,8 +225,8 @@ def mabptt(world, cfg):
 
 
 def build(world, cfg):
-    if cfg.algo in ("mappo", "ippo"):
-        return ppo(world, cfg)
+    if cfg.algo in ("mappo", "ippo", "a2c"):
+        return actor_critic(world, cfg)
     if cfg.algo == "mabptt":
         return mabptt(world, cfg)
     raise ValueError(cfg.algo)

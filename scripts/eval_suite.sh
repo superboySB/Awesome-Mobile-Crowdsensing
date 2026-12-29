@@ -11,6 +11,9 @@ evaluate_mcs() {
   ./mcs-docker -m mcs eval --out "$output/$task" --count 256 "$@"
 }
 case "${1:-all}" in
+  a2c)
+    evaluate_mcs a2c --policies greedy "A2C=$kaist/a2c/31/best.npz" \
+      "IPPO=$kaist/ippo/31/best.npz" "MAPPO=$kaist/mappo/31/best.npz" ;;
   main)
     policies=(greedy random hold)
     for algo in mappo ippo mabptt; do
@@ -46,10 +49,31 @@ case "${1:-all}" in
   road|sf)
     if [[ $1 == road ]]; then args=(--road); else args=(--city sf --drones 4 --cars 4); fi
     evaluate_mcs "$1" "${args[@]}" --policies greedy random \
-      "MAPPO=$source_root/$1/mappo/31/best.npz" "MA-BPTT=$source_root/$1/mabptt/31/best.npz" ;;
+      "MAPPO=$source_root/$1/mappo/31/best.npz" "MA-BPTT=$source_root/$1/mabptt/31/best.npz"
+    evaluate_mcs "$1-pg8" "${args[@]}" --policies "MAPPO=$source_root/$1/mappo/31/best.npz" \
+      "MA-BPTT=$source_root/$1/mabptt/31/best.npz" "PG8=$source_root/$1/pg8/31/best.npz" ;;
+  field|staged|area)
+    setup=()
+    if [[ $1 == staged ]]; then setup=(--staging connected); fi
+    if [[ $1 == area ]]; then setup=(--staging area); fi
+    for map in 0 1 2 3; do
+      if [[ $1 == staged && $map == 3 ]]; then setup+=(--replay); fi
+      evaluate_mcs "$1-$map" "${setup[@]}" --drones 4 --cars 4 --pd --charging --radio scheduled \
+        --road --road-map "$map" --policies "MAPPO=$source_root/field/mappo/31/best.npz" \
+        "PG8=$source_root/field/pg8/31/best.npz" "Transfer=$source_root/fleet/pg8/31/best.npz" greedy
+      BACKEND=cpu ./mcs-docker -m mcs.deployment "$output/$1-$map"
+    done ;;
+  holdout)
+    for map in 1 2 3; do
+      for mode in central connected; do
+        evaluate_mcs "new-$map-$mode" --staging "$mode" --seed 772049 \
+          --drones 4 --cars 4 --pd --charging --radio scheduled --road --road-map "$map" \
+          --policies "MAPPO=$source_root/field/mappo/31/best.npz" "PG8=$source_root/field/pg8/31/best.npz"
+      done
+    done ;;
   replay)
     evaluate_mcs replay --replay --policies "MAPPO=$kaist/mappo/31/best.npz" greedy \
        "MA-BPTT=$kaist/mabptt/31/best.npz" "IPPO=$kaist/ippo/31/best.npz" random ;;
-  all) for suite in main stress road sf radio hybrid replay fleet; do "$0" "$suite"; done ;;
-  *) echo 'Use main, stress, road, sf, radio, hybrid, replay, fleet or all' >&2; exit 2 ;;
+  all) for suite in main stress road sf radio hybrid replay fleet field staged area holdout a2c; do "$0" "$suite"; done ;;
+  *) echo 'Use main, stress, road, sf, radio, hybrid, replay, fleet, field, staged, area, holdout, a2c or all' >&2; exit 2 ;;
 esac
