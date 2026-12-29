@@ -23,24 +23,32 @@ _CITIES = {
     "sf": ("Sanfrancisco", ((-122.4620, 37.7441), (-122.3829, 37.8137)), (6951, 7734)),
 }
 # Legacy Sanfrancisco/env_config.py rectangles in its 7910 x 6960 grid.
-_SF_ZONES = np.array([
-    (4180, 3180, 4370, 3370), (4280, 2880, 4470, 3020), (5020, 4050, 5200, 4200),
-    (6580, 4090, 7100, 4450), (6880, 4380, 7240, 4680), (5660, 4000, 6300, 4360),
-    (6060, 4350, 6880, 5200), (5540, 4360, 6130, 4960), (5830, 5020, 6010, 5190),
-]) / [7910, 6960, 7910, 6960]
+_SF_ZONES = np.array(
+    [
+        (4180, 3180, 4370, 3370),
+        (4280, 2880, 4470, 3020),
+        (5020, 4050, 5200, 4200),
+        (6580, 4090, 7100, 4450),
+        (6880, 4380, 7240, 4680),
+        (5660, 4000, 6300, 4360),
+        (6060, 4350, 6880, 5200),
+        (5540, 4360, 6130, 4960),
+        (5830, 5020, 6010, 5190),
+    ]
+) / [7910, 6960, 7910, 6960]
 _CAR_STEP = 8 * 15  # 8 m/s over one 15 s slot
 
 
 class Scene(NamedTuple):
-    xy: np.ndarray          # [T+1,N,2], initial frame followed by each step
-    extent: np.ndarray      # [2], width and height in metres
-    arrivals: np.ndarray    # [T,N], row t is for the transition t -> t+1
-    weights: np.ndarray     # [N]
-    bounds: np.ndarray      # [2,2], ((west,south),(east,north)) in degrees
-    zones: np.ndarray       # [Z,4], rectangular no-fly zones (west,south,east,north)
-    nodes: np.ndarray       # [R,2], road vertices in metres
-    neighbors: np.ndarray   # [R,9], stay/E/W/N/S/NE/SE/NW/SW, unavailable -> self
-    edges: np.ndarray       # [E,2], pairs of vertex indices, both directions
+    xy: np.ndarray  # [T+1,N,2], initial frame followed by each step
+    extent: np.ndarray  # [2], width and height in metres
+    arrivals: np.ndarray  # [T,N], row t is for the transition t -> t+1
+    weights: np.ndarray  # [N]
+    bounds: np.ndarray  # [2,2], ((west,south),(east,north)) in degrees
+    zones: np.ndarray  # [Z,4], rectangular no-fly zones (west,south,east,north)
+    nodes: np.ndarray  # [R,2], road vertices in metres
+    neighbors: np.ndarray  # [R,9], stay/E/W/N/S/NE/SE/NW/SW, unavailable -> self
+    edges: np.ndarray  # [E,2], pairs of vertex indices, both directions
 
 
 def _traces(path: Path) -> np.ndarray:
@@ -53,9 +61,12 @@ def _traces(path: Path) -> np.ndarray:
     rows = rows[np.lexsort((rows[:, 0], rows[:, 1]))]
     ids = np.unique(rows[:, 0])
     times = np.unique(rows[:, 1])
-    if (len(rows) != len(ids) * len(times) or not np.all(np.diff(times) == 15)
-            or not np.array_equal(rows[:, 0], np.tile(ids, len(times)))
-            or not np.array_equal(rows[:, 1], np.repeat(times, len(ids)))):
+    if (
+        len(rows) != len(ids) * len(times)
+        or not np.all(np.diff(times) == 15)
+        or not np.array_equal(rows[:, 0], np.tile(ids, len(times)))
+        or not np.array_equal(rows[:, 1], np.repeat(times, len(ids)))
+    ):
         raise ValueError(f"Expected exactly one record per id every 15 seconds in {path}")
     return rows[:, 2:].reshape(len(times), len(ids), 2)
 
@@ -155,9 +166,16 @@ def _neighbors(nodes: np.ndarray, edges: np.ndarray) -> np.ndarray:
     return neighbors
 
 
-def load_scene(city: str = "kaist", mode: str = "mobile", horizon: int = 120,
-               limit: int | None = None, seed: int = 0, *, root: str | Path | None = None,
-               road_map: int = 0) -> Scene:
+def load_scene(
+    city: str = "kaist",
+    mode: str = "mobile",
+    horizon: int = 120,
+    limit: int | None = None,
+    seed: int = 0,
+    *,
+    root: str | Path | None = None,
+    road_map: int = 0,
+) -> Scene:
     """Prepare a scene without network access or a GPU.
 
     root is a replacement datasets directory with the same city subfolders.
@@ -188,13 +206,17 @@ def load_scene(city: str = "kaist", mode: str = "mobile", horizon: int = 120,
         weights = np.ones(xy.shape[1])
         if mode == "random":
             xy = np.random.default_rng(seed).random((1, len(weights), 2)) * extent
-    if not len(weights) or weights.shape != (xy.shape[1],) or not np.all(np.isfinite(weights) & (weights > 0)):
+    if (
+        not len(weights)
+        or weights.shape != (xy.shape[1],)
+        or not np.all(np.isfinite(weights) & (weights > 0))
+    ):
         raise ValueError("Expected one finite positive weight per target")
     n = min(limit, len(weights)) if limit and limit > 0 else len(weights)
     if mode == "mobile":
         if horizon >= len(xy):
             raise ValueError(f"Trace supplies only {len(xy) - 1} steps")
-        xy = xy[:horizon + 1, :n]
+        xy = xy[: horizon + 1, :n]
     else:
         xy = np.broadcast_to(xy[:1, :n], (horizon + 1, n, 2))
     if not np.all((xy >= 0) & (xy <= extent)):
@@ -215,8 +237,17 @@ def load_scene(city: str = "kaist", mode: str = "mobile", horizon: int = 120,
         nodes, segments = _grid(extent)
         zones = (_SF_ZONES * np.tile(extent, 2)).astype(np.float32)
     edges = np.unique(np.vstack((segments, segments[:, ::-1])), axis=0)
-    return Scene(xy.astype(np.float32), extent, arrivals, weights[:n].astype(np.float32),
-                 bounds.astype(np.float32), zones, nodes, _neighbors(nodes, edges), edges)
+    return Scene(
+        xy.astype(np.float32),
+        extent,
+        arrivals,
+        weights[:n].astype(np.float32),
+        bounds.astype(np.float32),
+        zones,
+        nodes,
+        _neighbors(nodes, edges),
+        edges,
+    )
 
 
 def route(scene: Scene, start: int, goal: int) -> list[int]:

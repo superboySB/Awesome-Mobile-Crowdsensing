@@ -87,3 +87,5 @@ git show 54c7797:algs/ppo.py | nl -ba | sed -n '70,150p'
 ```sh
 ./mcs-docker -m pytest -p no:cacheprovider -q tests_jax/test_radio.py
 ```
+
+`--radio scheduled` 在相同信道与解码模型前增加调度。每个子信道只允许一个活跃源发射，按 `年龄 × 权重` 选普通源，应急优先级为 `局长 + 1 + 已等待步数`，同分取最小列号。它需要集中协调，牺牲了空间复用。测试集保留不带调度的同频冲突结果，便于区分改进来自策略训练还是带宽分配。

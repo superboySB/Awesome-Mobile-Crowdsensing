@@ -1,10 +1,11 @@
 """NPZ checkpoints, restartable finite runs and fixed-validation selection."""
+
 import csv
-from dataclasses import asdict
 import hashlib
 import json
-from pathlib import Path
 import time
+from dataclasses import asdict
+from pathlib import Path
 
 import jax
 import jax.numpy as j
@@ -47,7 +48,7 @@ def load(path, template=None):
 def train(world, cfg, directory, resume=False, until=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=resume)
-    config = dict(world=asdict(world.c), train=asdict(cfg))
+    config = {"world": asdict(world.c), "train": asdict(cfg)}
     metadata = directory / "config.json"
     latest = directory / "last.npz"
     history = directory / "validation.csv"
@@ -55,7 +56,7 @@ def train(world, cfg, directory, resume=False, until=None):
         raise ValueError("until must be in the planned training interval")
     state, update = learn.build(world, cfg)
     validate = episode.validator(world, cfg.validation)
-    start, best, training, validation, rows = 0, -np.inf, 0., 0., []
+    start, best, training, validation, rows = 0, -np.inf, 0.0, 0.0, []
     if resume:
         if json.loads(metadata.read_text()) != config:
             raise ValueError("Resume requires identical training and task settings")
@@ -63,6 +64,9 @@ def train(world, cfg, directory, resume=False, until=None):
         with np.load(latest, allow_pickle=False) as saved:
             start = int(saved["step"]) + 1
             best, training, validation = map(float, (saved["score"], saved["train_s"], saved["val_s"]))
+        if start > (until or cfg.updates):
+            print(directory, "already trained to", start - 1)
+            return
         with history.open() as stream:
             rows = [r for r in csv.DictReader(stream) if int(r["step"]) < start]
     else:
@@ -90,14 +94,18 @@ def train(world, cfg, directory, resume=False, until=None):
                 values = {k: float(v) for k, v in validate(state[0]).items()}
                 validation += time.perf_counter() - tic
                 metrics.update({"val/" + k: v for k, v in values.items()})
-                print(f"{i:5} | score {values['score']:.3f} | AoI {values['aoi']:.3f} | "
-                      f"response {values['response']:.1%} | delay {values['delay']:.2f} | {training:.1f}s")
+                print(
+                    f"{i:5} | score {values['score']:.3f} | AoI {values['aoi']:.3f} | "
+                    f"response {values['response']:.1%} | delay {values['delay']:.2f} | {training:.1f}s"
+                )
                 if not np.isfinite(list(metrics.values())).all():
                     raise FloatingPointError(metrics)
                 if values["score"] > best:
                     best = values["score"]
                     save(directory / "best.npz", state[0], step=i, score=best)
-                rows.append(dict(step=i, team_steps=steps*i, train_s=training, val_s=validation, **values))
+                rows.append(
+                    dict(step=i, team_steps=steps * i, train_s=training, val_s=validation, **values)
+                )
                 with history.open("w") as stream:
                     csvout = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
                     csvout.writeheader()
@@ -107,10 +115,26 @@ def train(world, cfg, directory, resume=False, until=None):
             if metrics:
                 if not np.isfinite(list(metrics.values())).all():
                     raise FloatingPointError(metrics)
-                writer.add_event(Event(wall_time=time.time(), step=i, summary=Summary(value=[
-                    Summary.Value(tag=k, simple_value=v) for k, v in metrics.items()])))
+                writer.add_event(
+                    Event(
+                        wall_time=time.time(),
+                        step=i,
+                        summary=Summary(
+                            value=[Summary.Value(tag=k, simple_value=v) for k, v in metrics.items()]
+                        ),
+                    )
+                )
     finally:
         writer.close()
-    write_json(directory / "timing.json", dict(device=jax.devices()[0].device_kind, jax=jax.__version__,
-               compile_s=compiled, train_s=training, val_s=validation, team_steps=steps*(until or cfg.updates),
-               sha256=digest(directory / "best.npz")))
+    write_json(
+        directory / "timing.json",
+        {
+            "device": jax.devices()[0].device_kind,
+            "jax": jax.__version__,
+            "compile_s": compiled,
+            "train_s": training,
+            "val_s": validation,
+            "team_steps": steps * (until or cfg.updates),
+            "sha256": digest(directory / "best.npz"),
+        },
+    )

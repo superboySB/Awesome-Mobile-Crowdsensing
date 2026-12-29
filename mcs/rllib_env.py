@@ -27,18 +27,25 @@ def _observe(world, s):
     c, m = world.c, world.map
     options = world.options(s)
     features = policy.observe(world, s, options).reshape(c.agents, -1)
-    vehicles = jnp.column_stack((s.pos / m.extent, jnp.clip(s.velocity / world.speed[:, None], -1., 1.),
-                                 s.energy / c.battery, world.air))
+    vehicles = jnp.column_stack(
+        (
+            s.pos / m.extent,
+            jnp.clip(s.velocity / world.speed[:, None], -1.0, 1.0),
+            s.energy / c.battery,
+            world.air,
+        )
+    )
     time = s.t / c.horizon
     vector = jnp.column_stack((vehicles, jnp.full(c.agents, time), features))
     xy = m.xy[s.t]
     age = s.age / (c.horizon + 1)
-    local = .5 + (xy - s.pos[:, None]) / (4 * world.radius[:, None, None])
+    local = 0.5 + (xy - s.pos[:, None]) / (4 * world.radius[:, None, None])
     grids = jax.vmap(_grid, (0, None))(local, age)
     calls = jnp.column_stack((s.events / m.extent, (s.wait + 1) / (c.horizon + 1)))
-    calls = jnp.where(world.pending(s)[:, None] > 0, calls, 0.)
-    state = jnp.concatenate((vehicles.ravel(), _grid(xy / m.extent, age).ravel(),
-                             calls.ravel(), jnp.array([time])))
+    calls = jnp.where(world.pending(s)[:, None] > 0, calls, 0.0)
+    state = jnp.concatenate(
+        (vehicles.ravel(), _grid(xy / m.extent, age).ravel(), calls.ravel(), jnp.array([time]))
+    )
     return vector, grids, state, options[1].astype(jnp.float32)
 
 
@@ -53,16 +60,20 @@ class RLlibCrowdSim(MultiAgentEnv):
             raise ValueError("reward must be 'team' or 'local'")
         c = Config(**cfg)
         self.world = World(c)
-        self.possible_agents = [f"drones_{i}" for i in range(c.drones)] + [f"cars_{i}" for i in range(c.cars)]
+        self.possible_agents = [f"drones_{i}" for i in range(c.drones)] + [
+            f"cars_{i}" for i in range(c.cars)
+        ]
         self.agents = self.possible_agents.copy()
         self._agent_ids = set(self.agents)
         self.action_spaces = {aid: spaces.Discrete(9) for aid in self.agents}
-        obs_space = spaces.Dict({
-            "vector": spaces.Box(-np.inf, np.inf, (7 + 9 * policy.WIDTH,), np.float32),
-            "grid": spaces.Box(0., 1., (10, 10), np.float32),
-            "state": spaces.Box(-1., 1., (6 * c.agents + 100 + 3 * self.world.e + 1,), np.float32),
-            "action_mask": spaces.Box(0., 1., (9,), np.float32),
-        })
+        obs_space = spaces.Dict(
+            {
+                "vector": spaces.Box(-np.inf, np.inf, (7 + 9 * policy.WIDTH,), np.float32),
+                "grid": spaces.Box(0.0, 1.0, (10, 10), np.float32),
+                "state": spaces.Box(-1.0, 1.0, (6 * c.agents + 100 + 3 * self.world.e + 1,), np.float32),
+                "action_mask": spaces.Box(0.0, 1.0, (9,), np.float32),
+            }
+        )
         self.observation_spaces = dict.fromkeys(self.agents, obs_space)
         self._reset = jax.jit(self.world.reset)
         self._advance = jax.jit(self.world.advance)
@@ -116,7 +127,7 @@ def main():
     check_multiagent_environments(env)
     rng = np.random.default_rng(42)
     obs, _ = env.reset(seed=42)
-    total_reward, aoi, replies = 0., 0., 0
+    total_reward, aoi, replies = 0.0, 0.0, 0
     for step in range(1, env.world.c.horizon + 1):
         actions = {aid: rng.choice(np.flatnonzero(row["action_mask"])) for aid, row in obs.items()}
         obs, rewards, terminated, truncated, infos = env.step(actions)
@@ -126,7 +137,11 @@ def main():
         replies += int(infos[first]["replies"])
         if terminated["__all__"] or truncated["__all__"]:
             break
-    print(json.dumps({"steps": step, "team_return": total_reward, "mean_aoi": aoi / step, "replies": replies}))
+    print(
+        json.dumps(
+            {"steps": step, "team_return": total_reward, "mean_aoi": aoi / step, "replies": replies}
+        )
+    )
     env.close()
 
 

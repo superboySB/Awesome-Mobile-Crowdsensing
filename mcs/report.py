@@ -1,8 +1,9 @@
 """Paired test worlds, one observation per scenario and method."""
-from dataclasses import asdict
+
 import csv
-from pathlib import Path
 import time
+from dataclasses import asdict
+from pathlib import Path
 
 import jax
 import numpy as np
@@ -47,18 +48,32 @@ def paired(world, specs, output, seed=350471, count=256, playback=False):
         if methods:
             baseline = specs[0].split("=")[0]
             delta = result["score"] - np.array([r["score"] for r in rows[:count]])
-            stats.update(reference=baseline, paired_delta=float(delta.mean()),
-                         win_rate=float(np.mean(delta > 0)),
-                         paired_se=float(delta.std(ddof=1)/np.sqrt(count)) if count > 1 else None)
-        print(f"{label:24} | AoI {stats['aoi']:.3f} | response {stats['response']:.1%} | "
-              f"delay {stats['delay']:.2f} | {stats['energy']:.1f} kJ | score {stats['score']:.3f}")
+            stats.update(
+                reference=baseline,
+                paired_delta=float(delta.mean()),
+                win_rate=float(np.mean(delta > 0)),
+                paired_se=float(delta.std(ddof=1) / np.sqrt(count)) if count > 1 else None,
+            )
+        print(
+            f"{label:24} | AoI {stats['aoi']:.3f} | response {stats['response']:.1%} | "
+            f"delay {stats['delay']:.2f} | {stats['energy']:.1f} kJ | score {stats['score']:.3f}"
+        )
         methods[label] = stats
         if playback:
             trace_fn = jax.jit(episode.evaluate(world, method, trace=True))
             _, tape = jax.device_get(trace_fn(params, keys[0]))
             runs.append(replay.from_trace(world, label, tape))
-    train.write_json(out / "summary.json", dict(world=asdict(world.c), seed=seed, count=count,
-                     device=jax.devices()[0].device_kind, jax=jax.__version__, methods=methods))
+    train.write_json(
+        out / "summary.json",
+        {
+            "world": asdict(world.c),
+            "seed": seed,
+            "count": count,
+            "device": jax.devices()[0].device_kind,
+            "jax": jax.__version__,
+            "methods": methods,
+        },
+    )
     with (out / "episodes.csv").open("w") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()

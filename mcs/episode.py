@@ -1,4 +1,5 @@
 """Time scans, per-world metrics and deterministic paired rollouts."""
+
 import jax
 import jax.numpy as j
 
@@ -14,8 +15,9 @@ def summarize(world, end, steps):
     stats["delay"] = end.wait.sum() / max(1, world.e)
     stats["served_delay"] = (end.wait * end.served).sum() / j.maximum(1, end.served.sum())
     # Penalize censored response times as well as misses. Larger is better.
-    stats["score"] = (-stats["weighted_aoi"] - .3 * stats["delay"]
-                      + 8 * stats["response"] - .002 * stats["energy"])
+    stats["score"] = (
+        -stats["weighted_aoi"] - 0.3 * stats["delay"] + 8 * stats["response"] - 0.002 * stats["energy"]
+    )
     return stats
 
 
@@ -36,6 +38,7 @@ def evaluate(w, method="learned", trace=False):
         if trace:
             return summarize(w, end, stats), (start, stats, tape)
         return summarize(w, end, stats)
+
     return run
 
 
@@ -50,4 +53,5 @@ def validator(w, batch):
     @jax.jit
     def validate(params):
         return jax.tree.map(j.mean, fn(params, keys))
+
     return validate

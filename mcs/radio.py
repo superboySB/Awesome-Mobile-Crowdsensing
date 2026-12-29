@@ -55,3 +55,13 @@ def uplink(distance, possible, n_drones, city, *, min_mbps=3.0):
     sinr = power / (NOISE_MW + interference)
     mbps = j.where(possible, BAND_MHZ * j.log2(1.0 + sinr), 0.0)
     return possible & (mbps >= min_mbps), mbps
+
+
+def schedule(possible, priority):
+    """One transmitter per subchannel across the team. Break ties by source id."""
+    n = priority.size
+    scores = j.where(possible.any(0), priority, -j.inf)
+    grouped = j.pad(scores, (0, -n % CHANNELS), constant_values=-j.inf).reshape(-1, CHANNELS)
+    winners = grouped.argmax(0)
+    indices = j.arange(n)
+    return possible & (indices // CHANNELS == winners[indices % CHANNELS])[None]

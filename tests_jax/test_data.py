@@ -87,10 +87,17 @@ def test_disconnected_maps(road_map):
     assert route(scene, start, (start + 1) % len(scene.nodes)) == []
 
 
-@pytest.mark.parametrize("args", [
-    ("kaist", "mobile", 121), ("sf", "arrival", 241), ("kaist", "arrival"),
-    ("sf", "fixed", 0), ("unknown",), ("kaist", "unknown"),
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("kaist", "mobile", 121),
+        ("sf", "arrival", 241),
+        ("kaist", "arrival"),
+        ("sf", "fixed", 0),
+        ("unknown",),
+        ("kaist", "unknown"),
+    ],
+)
 def test_invalid_input(args):
     with pytest.raises(ValueError):
         load_scene(*args)

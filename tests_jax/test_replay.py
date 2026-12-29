@@ -31,7 +31,12 @@ def episode(label="MAPPO"):
         "energy": [[1, 1], [0.9, 1], [0.8, 1]],
         "links": links,
         "relay": links[:, :1, 1:],
-        "metrics": {"aoi": [1, 2, 2.5], "violation": [0, 0, 0], "response": [0, 0, 1], "energy": [0, 4, 8]},
+        "metrics": {
+            "aoi": [1, 2, 2.5],
+            "violation": [0, 0, 0],
+            "response": [0, 0, 1],
+            "energy": [0, 4, 8],
+        },
     }
 
 
@@ -73,3 +78,20 @@ def test_reject_unpaired(tmp_path):
         render([episode(), dict(episode(), dt=30)], tmp_path / "paired.html")
     with pytest.raises(ValueError, match="relay"):
         render([dict(episode(), relay=[])], tmp_path / "invalid.html")
+
+
+def test_trace_matches_summary():
+    import jax
+
+    from mcs.episode import evaluate
+    from mcs.replay import from_trace
+    from mcs.world import Config, World
+
+    world = World(Config(horizon=4, interval=2, limit=4))
+    result, trace = evaluate(world, "hold", trace=True)(None, jax.random.key(7))
+    run = from_trace(world, "hold", trace)
+    assert not run["visible"][:2, 4:].any()
+    assert run["visible"][2, 4:].all()
+    assert not run["links"][0].any()
+    for field, values in run["metrics"].items():
+        np.testing.assert_allclose(values[-1], result[field], rtol=1e-5)

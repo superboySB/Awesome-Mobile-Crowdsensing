@@ -27,7 +27,10 @@ def from_trace(world, label, trace):
     age, wait, served = history("age"), history("wait"), history("served")
     calls = (np.arange(c.horizon + 1)[:, None] >= np.asarray(world.when)) & (served == 0)
     return {
-        "label": label, "city": c.city, "dt": DT, "n_drones": c.drones,
+        "label": label,
+        "city": c.city,
+        "dt": DT,
+        "n_drones": c.drones,
         **{k: np.asarray(getattr(scene, k)) for k in ("bounds", "extent", "nodes", "edges", "zones")},
         "stations": np.asarray(world.stations),
         "agents": history("pos"),
@@ -40,9 +43,9 @@ def from_trace(world, label, trace):
         "relay": prepend(relay, np.zeros(relay.shape[1:], bool)),
         "metrics": {
             "aoi": np.r_[age[0].mean(), np.cumsum(np.asarray(stats["aoi"]), dtype=float) / steps],
-            "violation": np.r_[0., np.cumsum(np.asarray(stats["violation"]), dtype=float) / steps],
+            "violation": np.r_[0.0, np.cumsum(np.asarray(stats["violation"]), dtype=float) / steps],
             "response": served.sum(-1) / max(1, world.e),
-            "energy": np.r_[0., np.cumsum(np.asarray(stats["energy"]), dtype=float)],
+            "energy": np.r_[0.0, np.cumsum(np.asarray(stats["energy"]), dtype=float)],
         },
     }
 
@@ -158,10 +161,8 @@ def _geojson(runs):
 
 
 def _source(run):
-    return (
-        "KAIST · © OpenStreetMap contributors"
-        if run["city"] == "kaist"
-        else "San Francisco · Synthetic grid"
+    return {"kaist": "KAIST · © OpenStreetMap contributors", "sf": "San Francisco · Synthetic grid"}.get(
+        run["city"], run["city"]
     )
 
 
@@ -311,6 +312,8 @@ def render(runs: list[dict], output: str | Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html, encoding="utf-8")
     output.with_suffix(".svg").write_text(_summary(data, symbols), encoding="utf-8")
+    if runs[0]["bounds"] is None:
+        return  # Synthetic, local-metre coordinates have no WGS84 transform.
     geo = json.dumps(_geojson(runs), allow_nan=False, ensure_ascii=False, separators=(",", ":"))
     output.with_suffix(".geojson").write_text(geo, encoding="utf-8")
 
@@ -458,7 +461,7 @@ function locate(e,map){
 function inspect(card,[x,y]){
  const r=runs[card.select.selectedIndex];
  const xy=[(x-280)/d.scale+d.extent[0]/2,(260-y)/d.scale+d.extent[1]/2];
- const lonlat=xy.map((v,i)=>(d.bounds[0][i]+v/d.extent[i]*(d.bounds[1][i]-d.bounds[0][i])).toFixed(5));
+ const coordinates=d.bounds?xy.map((v,i)=>(d.bounds[0][i]+v/d.extent[i]*(d.bounds[1][i]-d.bounds[0][i])).toFixed(5)+"°").join(", "):xy.map(v=>v.toFixed(1)+" m").join(", ");
  let dist=12, info="";
  function near(p,s){
    const delta=Math.hypot(p[0]-x,p[1]-y);
@@ -469,7 +472,7 @@ function inspect(card,[x,y]){
    if(r.visible[frame][i])near(p,(r.emergency[frame][i]?"应急点 ":"感知点 ")+i+" · AoI "+r.aoi[frame][i].toFixed(1)+" 步");
  });
  r.agents[frame].forEach((p,i)=>near(p,(i<d.drones?"无人机 ":"车辆 ")+i+" · 剩余 "+(100*r.energy[frame][i]).toFixed(1)+"%"));
- card.hint.textContent=lonlat.join("°, ")+"°"+(info?"  /  "+info:"");
+ card.hint.textContent=coordinates+(info?"  /  "+info:"");
 }
 function viewport(x,y,w){
  const h=w*520/560;
