@@ -1,0 +1,9 @@
+{
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "jax": "0.12.0.1",
+  "step": 4000,
+  "compile_s": 2.50003093900159,
+  "train_s": 6.589894013479352,
+  "best_mrr": 0.5571585297584534,
+  "best_sha256": "3793af88ba431976cb47751a2e18040ce5370f0f968b548a6bea67db8a93608a"
+}

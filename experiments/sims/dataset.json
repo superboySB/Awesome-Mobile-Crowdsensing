@@ -1,0 +1,31 @@
+{
+  "archives": {
+    "ciao.zip": "dee78c18b4a0843791e82b522f632a1166296e6048537b13b18c281a12e8f741",
+    "ciao_with_rating_timestamp.zip": "e8110cc67b0eb1f2109846d56252b5f69a81cb129dfbbb2a7f78121ba7652e19"
+  },
+  "digest": "905cd9d99f43a41739b1814ade0d0a9b412634a8a88f1e89fb9868fa2d242767",
+  "events": 284086,
+  "users": 7375,
+  "trust": 111781,
+  "cutoff": [
+    1172732400,
+    1230793200
+  ],
+  "classes": 28,
+  "sequence_length": 16,
+  "train": {
+    "targets": 172310,
+    "trust_context": 158511,
+    "coreview_context": 169531
+  },
+  "validation": {
+    "targets": 38686,
+    "trust_context": 36940,
+    "coreview_context": 38033
+  },
+  "test": {
+    "targets": 53010,
+    "trust_context": 52041,
+    "coreview_context": 52734
+  }
+}
