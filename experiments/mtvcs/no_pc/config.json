@@ -1,0 +1,23 @@
+{
+  "training": {
+    "tasks": "transfer",
+    "seed": 1,
+    "updates": 6000,
+    "batch": 32,
+    "unroll": 20,
+    "learning_rate": 0.0006,
+    "entropy": 0.025,
+    "pixel": 0.0,
+    "shaping": 1.0,
+    "lag": 1,
+    "popart": 1,
+    "every": 200,
+    "validation": 8
+  },
+  "validation_seed": 80317,
+  "validation_tasks": [
+    15,
+    16
+  ],
+  "tasks_sha256": "4f2872c9915fc817792353faf010bab0c2106449e476e344ce28afb2efb5cd10"
+}
