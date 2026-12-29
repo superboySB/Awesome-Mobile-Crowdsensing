@@ -9,12 +9,19 @@ from .world import HORIZON, NEXT, PATH, RADIUS, legal, metrics, reset, step
 WIDTH = 20
 
 
-def make_actor(seed):
+def make_actor(seed, cnn=False):
     keys = jax.random.split(jax.random.key(seed), 2)
+    if cnn:
+        from .vision import init
+        return jax.vmap(lambda k: init(k, WIDTH))(keys)
     return jax.vmap(lambda k: network(k, (WIDTH, 64, 64, 2)))(keys)
 
 
 def mlp(net, x):
+    if isinstance(net, dict):
+        from .vision import encode
+        x = encode(net, x)
+        net = net["mlp"]
     for w, b in net[:-1]:
         x = jax.nn.relu(x @ w + b)
     return x @ net[-1][0] + net[-1][1]
@@ -102,6 +109,9 @@ def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_
             move = draw
         else:
             obs, axes = observe(s, points)
+            if isinstance(net, dict):
+                from .vision import image
+                obs = j.concatenate((obs, image(s, points)), axis=-1)
             if method in ("waypoint", "hover"):
                 throttle = j.where(obs[:, 1] * (method == "hover") > 0, -1., 1.)
                 command = j.stack((throttle, j.zeros_like(throttle)), axis=1)

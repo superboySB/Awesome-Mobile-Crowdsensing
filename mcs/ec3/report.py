@@ -18,7 +18,7 @@ def _actor(path, seed):
     saved = path / "best.npz"
     if digest(saved) != json.loads((path / "run.json").read_text())["sha256"]:
         raise ValueError(f"Actor checksum mismatch in {path}")
-    return load(saved, make_actor(seed))
+    return load(saved, make_actor(seed, json.loads((path / "config.json").read_text()).get("cnn", 0)))
 
 
 def _trace(history, points):
@@ -41,13 +41,21 @@ def _delta(paired, method, metric):
             "ci95": np.percentile(samples, [2.5, 97.5]).tolist()}
 
 
-def evaluate(run: Path, out: Path, plain: Path | None = None):
+def evaluate(run: Path, out: Path, plain: Path | None = None, variants=None):
     """One reference map and 64 paired, fully resampled maps."""
     config = json.loads((run / "config.json").read_text())
     link_range = config["link_range"]
     seed = config["seed"]
-    init = make_actor(seed)
+    init = make_actor(seed, config.get("cnn", 0))
     actors = {"random": init, "waypoint": init, "hover": init, "edge": init, "initial": init}
+    if variants:
+        actors = {"random": init, "edge": init, "initial": init}
+        for name, changes in variants.items():
+            if name != "full":
+                folder = run.parent / name
+                if json.loads((folder / "config.json").read_text()) != {**config, **changes}:
+                    raise ValueError(f"Mismatched experimental settings in {name}")
+                actors[name] = _actor(folder, seed)
     if plain is not None:
         plain_config = json.loads((plain / "config.json").read_text())
         if plain_config != {**config, "imitation": 0.}:
@@ -55,7 +63,8 @@ def evaluate(run: Path, out: Path, plain: Path | None = None):
         actors["plain"] = _actor(plain, seed)
     actors["maddpg"] = _actor(run, seed)
     points = scene()
-    held_out = np.stack([scene(i, 1.) for i in range(30000, 30064)])
+    base = 40000 if variants else 30000
+    held_out = np.stack([scene(i, 1.) for i in range(base, base + 64)])
     keys = paired_keys(8549, 128)
     out.mkdir(parents=True, exist_ok=True)
     rows, paired = [], {}
@@ -63,7 +72,7 @@ def evaluate(run: Path, out: Path, plain: Path | None = None):
     replay = {"points": points.astype(float).round(5).tolist(), "walls": OBSTACLES, "radius": RADIUS,
               "link_range": link_range, "traces": {}}
     for label, actor in actors.items():
-        method = "maddpg" if label in ("initial", "plain") else label
+        method = "maddpg" if label in ("initial", "plain", "single", "uniform", "vector") else label
         # Random has 64 independent draws on the fixed map. Deterministic
         # controllers have only one observation there, however many repeated runs.
         n = 64 if label == "random" else 1
@@ -80,7 +89,7 @@ def evaluate(run: Path, out: Path, plain: Path | None = None):
             summary[split][label] = {k: float(v[section].mean()) for k, v in scores.items()}
         for i in range(len(scenarios)):
             rows.append({"method": label, "scenario": "reference" if i < n else "resampled",
-                         "id": i if i < n else 30000 + i - n,
+                         "id": i if i < n else base + i - n,
                          **{k: v[i] for k, v in scores.items()}})
         _, history = episode(points, actor, keys[0], method=method, tape=True, link_range=link_range)
         replay["traces"][label] = _trace(history, points)
@@ -97,6 +106,8 @@ def evaluate(run: Path, out: Path, plain: Path | None = None):
         writer.writeheader()
         writer.writerows(rows)
     template = Path(__file__).with_name("replay.html").read_text()
+    if variants:
+        template = template.replace("EC³", "Edics").replace("MADDPG + BC", "Edics CNN + 5 步 + PER")
     if not config["imitation"]:
         template = template.replace("MADDPG + BC", "MADDPG")
     data = json.dumps(replay, allow_nan=False, separators=(",", ":"))
@@ -115,7 +126,8 @@ def _figure(out, replay, curve, summary, imitation):
     def text(x, y, label, size=14, color="#193349", weight=500):
         svg.append(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" fill="{color}">{label}</text>')
 
-    text(30, 36, "DRL-EC³   /   256 sensing sites", 22, weight=650)
+    name = "Edics" if "vector" in replay["traces"] else "DRL-EC³"
+    text(30, 36, name + "   /   256 sensing sites", 22, weight=650)
     text(30, 61, "Original map  ·  2 UAVs  ·  500 joint decisions", color="#527184")
     svg.append('<g transform="translate(30,482) scale(25,-25)"><rect width="16" height="16" fill="white"/>')
     for x, y, w, h in OBSTACLES:
@@ -148,6 +160,8 @@ def _figure(out, replay, curve, summary, imitation):
         text(x, 292, title, 13, color="#527184")
     names = {"waypoint": "Waypoint", "edge": "Boundary rule", "hover": "Hover", "initial": "Untrained",
              "random": "Random", "maddpg": "MADDPG + BC", "plain": "MADDPG"}
+    if "vector" in replay["traces"]:
+        names.update(single="One step", uniform="Uniform replay", vector="No CNN", maddpg="CNN + 5-step + PER")
     for i, (label, row) in enumerate(summary["resampled"].items()):
         labels = [names["plain"] if label == "maddpg" and not imitation else names[label],
                   f'{row["collection"]:.2%}', f'{row["energy"]:.2f}', f'{row["link"]:.1%}', f'{row["efficiency"]:.4f}']

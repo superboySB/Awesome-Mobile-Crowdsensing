@@ -13,7 +13,7 @@
 <p>回放使用同一个初始场景。随机策略取首次运行，统计汇总使用 64 次随机抽样。连通率表示满足距离阈值的时隙占比。</p>
 <script>
 const data=/*DATA*/;
-const labels={random:"均匀随机",waypoint:"全速航点",hover:"入圈悬停",edge:"边界规则",initial:"未训练网络",plain:"MADDPG",maddpg:"MADDPG + BC"};
+const labels={single:"单步回报",uniform:"均匀回放",vector:"无卷积",random:"均匀随机",waypoint:"全速航点",hover:"入圈悬停",edge:"边界规则",initial:"未训练网络",plain:"MADDPG",maddpg:"MADDPG + BC"};
 const metrics={collection:"采集率",fairness:"Jain 公平性",efficiency:"能效",energy:"消耗",link:"连通率",collisions:"碰撞"};
 const slider=document.querySelector("#time"),play=document.querySelector("#play");
 document.querySelector("#range").textContent=data.link_range;
