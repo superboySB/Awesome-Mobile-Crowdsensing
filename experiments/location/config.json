@@ -1,0 +1,8 @@
+{
+  "seed": 31,
+  "steps": 6000,
+  "batch": 64,
+  "seconds": 43.56777532398701,
+  "device": "NVIDIA RTX PRO 5000 72GB Blackwell",
+  "sha256": "729e9022f4b726611619cdcc46195b56287d2d81fc0f9d897a1d8e309456f800"
+}
