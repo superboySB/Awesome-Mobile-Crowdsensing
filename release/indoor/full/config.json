@@ -1,0 +1,17 @@
+{
+  "command": "train",
+  "batch": 16,
+  "updates": 2000,
+  "every": 40,
+  "validation": 32,
+  "epochs": 3,
+  "lr": 0.001,
+  "prior": 0.55,
+  "lift": 0.1,
+  "dual": 0.3,
+  "vime": 0.05,
+  "seed": 99,
+  "model": null,
+  "out": "runs/full",
+  "episodes": 128
+}
