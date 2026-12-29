@@ -153,9 +153,9 @@ def _figure(out, replay, curve, summary, imitation, title="DRL-EC³", labels=Non
     if labels:
         names.update(labels)
     for i, (label, row) in enumerate(summary["resampled"].items()):
-        labels = [names["plain"] if label == "maddpg" and not imitation else names[label],
+        cells = [names["plain"] if label == "maddpg" and not imitation else names[label],
                   f'{row["collection"]:.2%}', f'{row["energy"]:.2f}', f'{row["charged"]:.1f}' if labels else f'{row["link"]:.1%}', f'{row["efficiency"]:.4f}']
-        for x, item in zip((480, 668, 770, 855, 948), labels):
+        for x, item in zip((480, 668, 770, 855, 948), cells):
             text(x, 320 + 29 * i, item, 14, "#077e78" if label == "maddpg" else "#193349",
                  700 if label == "maddpg" else 500)
     (out / "overview.svg").write_text("\n".join([*svg, "</svg>"]) + "\n")
