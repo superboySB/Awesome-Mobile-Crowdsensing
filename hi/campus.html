@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@CAMPUS@@ · 空地协作</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:8px 16px;max-width:1272px;background:#f3f6f7;color:#123347;font:15px/1.4 system-ui,sans-serif}
+header,nav,footer,.policy{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding:4px 0 10px}
+h1{font-size:25px;margin:0}
+header span{font-weight:600;color:#006b66}
+button,select{font:inherit;border:1px solid #aabfc7;border-radius:7px;background:white;color:#123347;padding:5px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#006b66}
+button#play{background:#006b66;color:white;min-width:76px}
+output{font-variant-numeric:tabular-nums;font-weight:600}
+input{accent-color:#006b66;cursor:pointer}
+input[type=range]{flex:1;min-width:140px}
+#at{min-width:140px}
+#cards{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:18px}
+article{min-width:0}
+.map,.stats{width:100%;display:block;user-select:none}
+.single{display:grid;grid-template-columns:842fr 390fr;gap:8px}
+.marker{transform:scale(var(--symbol-scale,1))}
+.sites circle{transform-box:fill-box;transform-origin:center;transform:scale(var(--symbol-scale,1))}
+.paths polyline,.links polyline,.relay polyline,.streets{vector-effect:non-scaling-stroke}
+.pan{cursor:grab;touch-action:none}
+.pan:active{cursor:grabbing}
+.policy{justify-content:space-between;margin:14px 0;color:#006b66}
+.policy output{font-size:14px}
+label{white-space:nowrap;cursor:pointer}
+.layers{border-top:1px solid #c2d1d7;padding:9px 0}
+#coords{margin-left:auto;font:13px monospace;color:#446176}
+footer{font-size:12px;color:#446176;overflow-wrap:anywhere}
+a{color:inherit}
+@media(max-width:850px){#cards,.single{display:block}.stats{max-width:390px;margin:0 auto}#coords{margin-left:0}h1{font-size:21px}body{padding:10px}.policy{gap:6px}.layers{gap:7px}nav{gap:5px}}
+</style>
+<header><h1>@@CAMPUS@@</h1><span>h/i-MADRL　@@DETAILS@@</span></header>
+<nav>
+<button id="play">播放</button><button id="back" aria-label="上一步">−1</button>
+<input aria-label="时间轴" id="timeline" type="range" min="0" max="@@END@@" value="@@START@@">
+<button id="next" aria-label="下一步">+1</button><output id="at"></output>
+<select aria-label="播放速度" id="speed"><option value="2">2 帧/秒</option><option value="6" selected>6 帧/秒</option><option value="15">15 帧/秒</option><option value="30">30 帧/秒</option></select>
+</nav>
+<main id="cards">@@CARDS@@</main>
+<nav class="layers">
+<button id="out" aria-label="缩小">−</button><button id="reset">复位地图</button><button id="in" aria-label="放大">＋</button>
+<label><input type="checkbox" data-layer="basemap" checked>地理底图</label>
+<label><input type="checkbox" data-layer="streets" checked>有向路网</label>
+<label><input type="checkbox" data-layer="paths" checked>近 22 步</label>
+<label><input type="checkbox" data-layer="sites" checked>剩余需求</label>
+<label><input type="checkbox" data-layer="relay" checked>中继分配</label>
+<label><input type="checkbox" data-layer="links" checked>成功采集</label>
+<output id="coords">滚轮缩放 · 拖动平移</output>
+</nav>
+<footer>@@FOOTER@@ <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">OSM 署名</a></footer>
+<script type="application/json" id="record">@@RECORD@@</script>
+<script>
+"use strict";
+const parts=@@PARTS@@, bounds=@@BBOX@@, width=@@WIDTH@@;
+const el=id=>document.getElementById(id), bar=el('timeline'), play=el('play');
+const panels=Array.from(document.querySelectorAll('article')).map((card,i)=>{
+  const sel=card.querySelector('select'), map=card.querySelector('[data-map]');
+  const options=Object.keys(parts);
+  if(sel) {
+    for(const name of options)sel.add(new Option(name,name));
+    const choice=i?'greedy':'gain';
+    sel.value=options.includes(choice)?choice:options[0];
+    sel.onchange=update;
+  }
+  return {name:()=>sel?sel.value:options[0],map,scene:map.querySelector('.moment'),
+          metrics:card.querySelector('.metrics'), output:card.querySelector('.policy output')};
+});
+function update(){
+  for(const p of panels){
+    const [scene,stats]=parts[p.name()][+bar.value];
+    p.scene.innerHTML=scene;
+    if(p.metrics)p.metrics.innerHTML=stats;
+    else p.output.textContent=stats;
+  }
+  el('at').textContent=bar.value+' / '+bar.max+' · '+bar.value*10+' 秒';
+}
+let timer=0;
+function stop(){clearInterval(timer);timer=0;play.textContent='播放'}
+function run(){
+  if(bar.value===bar.max)bar.value=0;
+  update();play.textContent='暂停';
+  timer=setInterval(()=>{bar.stepUp();update();if(bar.value===bar.max)stop()},1000/+el('speed').value);
+}
+play.onclick=()=>timer?stop():run();
+bar.oninput=()=>{stop();update()};
+el('next').onclick=()=>{stop();bar.stepUp();update()};
+el('back').onclick=()=>{stop();bar.stepDown();update()};
+el('speed').onchange=()=>{if(timer){stop();run()}};
+const sheet=document.head.appendChild(document.createElement('style'));
+document.querySelectorAll('[data-layer]').forEach(x=>x.onchange=()=>{
+  sheet.textContent=Array.from(document.querySelectorAll('[data-layer]:not(:checked)')).map(y=>'.'+y.dataset.layer+'{display:none}').join('');
+});
+if(el('save'))el('save').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([el('record').textContent],{type:'application/json'}));
+  a.download='trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+const [[west,south],[east,north]]=bounds;
+const height=+panels[0].map.dataset.height, ppm=+panels[0].map.dataset.scale;
+let z=1,dx=0,dy=0;
+const lon=x=>west+(east-west)*(x-dx)/(width*z);
+const lat=y=>north-(north-south)*(y-dy)/(height*z);
+function move(){
+  dx=Math.min(0,Math.max(width*(1-z),dx));
+  dy=Math.min(0,Math.max(height*(1-z),dy));
+  const metres=[500,200,100,50,20,10,5].find(m=>m*z*ppm<=116);
+  for(const {map} of panels){
+    map.style.setProperty('--symbol-scale',Math.pow(z,-0.85));
+    map.querySelector('.zoom').setAttribute('transform','translate('+dx+' '+dy+') scale('+z+')');
+    map.querySelectorAll('.longitude text').forEach((e,i)=>e.textContent=(-lon(width*(i+.5)/5)).toFixed(4)+'°W');
+    map.querySelectorAll('.latitude text').forEach((e,i)=>e.textContent=lat(height*(i+.5)/5).toFixed(4)+'°N');
+    map.querySelector('.scale').setAttribute('d','M9 9v10h'+metres*z*ppm+'v-10');
+    map.querySelector('.scale-label text').textContent=metres+' m';
+  }
+}
+function zoom(factor,x=width/2,y=height/2){
+  const next=Math.max(1,Math.min(8,z*factor));
+  dx=x-(x-dx)*next/z;dy=y-(y-dy)*next/z;z=next;move();
+}
+function reset(){z=1;dx=dy=0;move()}
+el('reset').onclick=reset;el('in').onclick=()=>zoom(1.4);el('out').onclick=()=>zoom(1/1.4);
+for(const {map} of panels){
+  const pan=map.querySelector('.pan');
+  const local=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());
+  let drag=null;
+  pan.addEventListener('wheel',e=>{
+    e.preventDefault();const pt=local(e);zoom(Math.exp(-.002*e.deltaY),pt.x,pt.y);
+  },{passive:false});
+  pan.ondblclick=reset;
+  pan.onpointerdown=e=>{if(!e.isPrimary)return;pan.setPointerCapture(e.pointerId);drag=local(e)};
+  pan.onpointermove=e=>{
+    const pt=local(e);
+    if(drag&&e.isPrimary){dx+=pt.x-drag.x;dy+=pt.y-drag.y;drag=pt;move()}
+    el('coords').textContent=(-lon(pt.x)).toFixed(6)+'°W  '+lat(pt.y).toFixed(6)+'°N';
+  };
+  pan.onpointerup=pan.onpointercancel=pan.onlostpointercapture=()=>{drag=null};
+  pan.onpointerleave=()=>{el('coords').textContent='滚轮缩放 · 拖动平移'};
+}
+move();update();
+</script></html>

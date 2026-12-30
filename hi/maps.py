@@ -26,23 +26,31 @@ class Map(NamedTuple):
     center: jax.Array
 
 
+def project(city, lon, lat):
+    """Upstream Pygame metres use (south, east), referenced to the northwest corner."""
+    west, south, east, north, height, width = AREA[city]
+    return ((north - float(lat)) * height / (north - south), (float(lon) - west) * width / (east - west))
+
+
+def lonlat(city, point):
+    """Invert the original continuous projection, not the rounded policy boundaries."""
+    west, south, east, north, height, width = AREA[city]
+    y, x = map(float, point)
+    return west + x * (east - west) / width, north - y * (north - south) / height
+
+
 def read(city, moving=False, actions=20, lines=False):
     users, graph, pairs, clusters = checked(city)
-    x0, y0, x1, y1, width, height = AREA[city]
-
-    def project(x, y):
-        return ((y1 - float(y)) * width / (y1 - y0), (float(x) - x0) * height / (x1 - x0))
+    _, _, _, _, extent_south, extent_east = AREA[city]
 
     tree = ET.parse(graph)
     names = {k.get("id"): k.get("attr.name") for k in tree.findall("{*}key")}
     pos = {}
     for node in tree.iterfind(".//{*}node"):
         values = {names[item.get("key")]: item.text for item in node}
-        pos[node.get("id")] = project(values["x"], values["y"])
+        pos[node.get("id")] = project(city, values["x"], values["y"])
     if lines:
-        return np.array(
-            [(pos[i.get("source")], pos[i.get("target")]) for i in tree.iterfind(".//{*}edge")]
-        )
+        return np.array([(pos[i.get("source")], pos[i.get("target")]) for i in tree.iterfind(".//{*}edge")])
     distances = json.loads(pairs.read_text())
     index = {k: i for i, k in enumerate(distances)}
     nodes = np.array([pos[k] for k in distances])
@@ -57,7 +65,7 @@ def read(city, moving=False, actions=20, lines=False):
             groups = {}
             for r in csv.DictReader(stream):
                 groups.setdefault(int(r["id"]), {})[int(r["timestamp"])] = project(
-                    r["longitude"], r["latitude"]
+                    city, r["longitude"], r["latitude"]
                 )
         tracks = np.array([[traj[t] for t in sorted(traj)] for traj in groups.values()])
         points = tracks.transpose(1, 0, 2)[:101]
@@ -68,7 +76,7 @@ def read(city, moving=False, actions=20, lines=False):
         if data.shape != (100, 6):
             raise ValueError(city)
         points = data[None, :, 2:4]
-    bounds = np.round([width, height])
+    bounds = np.round([extent_south, extent_east])
     center = np.square(nodes - bounds / 2).sum(1).argmin()
     return Map(
         j.array(bounds, dtype=j.float32),

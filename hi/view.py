@@ -13,10 +13,6 @@ from . import fetch, maps
 
 def road_network(city):
     _, file, pairs, _ = fetch.checked(city)
-    x0, y0, x1, y1, width, height = maps.AREA[city]
-
-    def project(x, y):
-        return ((y1 - float(y)) * width / (y1 - y0), (float(x) - x0) * height / (x1 - x0))
 
     tree = ET.parse(file)
     names = {k.get("id"): k.get("attr.name") for k in tree.findall("{*}key")}
@@ -27,7 +23,7 @@ def road_network(city):
     positions = {}
     for row in tree.iterfind(".//{*}node"):
         values = fields(row)
-        positions[row.get("id")] = project(values["x"], values["y"])
+        positions[row.get("id")] = maps.project(city, values["x"], values["y"])
     road = {i: {} for i in positions}
     for e in tree.iterfind(".//{*}edge"):
         a, b = e.get("source"), e.get("target")
@@ -38,7 +34,12 @@ def road_network(city):
         coords = [positions[a], positions[b]]
         geometry = values.get("geometry", "")
         if geometry.startswith("LINESTRING ("):
-            coords = [project(*v.split()) for v in geometry[12:-1].split(",")]
+            coords = [maps.project(city, *v.split()) for v in geometry[12:-1].split(",")]
+            # Some readers preserve an opposite-direction OSM geometry.
+            if a != b and np.allclose(coords[0], positions[b], rtol=0, atol=0.02):
+                coords.reverse()
+            if not np.allclose([coords[0], coords[-1]], [positions[a], positions[b]], rtol=0, atol=0.02):
+                raise ValueError(f"Disconnected edge geometry {a} → {b}")
         road[a][b] = (dist, coords)
     pairs = json.loads(pairs.read_text())
     nodes = list(pairs)
@@ -72,88 +73,114 @@ def road_network(city):
     return [line for neighbors in road.values() for _, line in neighbors.values()], route
 
 
+def rnd(v):
+    return np.asarray(v, float).round(4).tolist()
+
+
+def wgs84(city, locations):
+    return [[round(v, 8) for v in maps.lonlat(city, p)] for p in locations]
+
+
+def episode(city, m, road, initial, pos, relay, nodes, load, sent, events, metrics):
+    """Create the same geographic trace from online and archived holdout episodes."""
+    lines, route = road
+    points = rnd(m.points)
+    current = np.asarray(initial.node)
+    frames = [
+        {
+            "step": 0,
+            "pos": rnd(initial.pos),
+            "paths": [[], []],
+            "relay": [],
+            "load": rnd(initial.load),
+            "sent": [0] * 4,
+            "links": [],
+            "collection": 0.0,
+        }
+    ]
+    total = float(initial.load.sum())
+    for t, nxt in enumerate(nodes):
+        paths = [rnd(route(int(a), int(b))) for a, b in zip(current, nxt, strict=True)]
+        links = []
+        if events is not None:
+            agent, pid, success = events
+            links = [
+                [int(agent[t, k]), int(pid[t, k]), float(success[t, k])]
+                for k in np.flatnonzero(success[t] > 0)
+            ]
+        frames.append(
+            {
+                "step": t + 1,
+                "pos": rnd(pos[t]),
+                "paths": paths,
+                "relay": relay[t].tolist(),
+                "load": rnd(load[t]),
+                "sent": rnd(sent[t]),
+                "links": links,
+                "collection": float(1 - load[t].sum() / total),
+            }
+        )
+        current = nxt
+    for frame, node in zip(frames, [initial.node, *nodes], strict=True):
+        frame["nodes"] = np.asarray(node).tolist()
+        frame["lonlat"] = wgs84(city, frame["pos"])
+        frame["routes_lonlat"] = [wgs84(city, path) for path in frame["paths"]]
+        if len(points) > 1:
+            frame["points"] = points[frame["step"]]
+    west, south, east, north = maps.AREA[city][:4]
+    return {
+        "city": city,
+        "frames": frames,
+        "points": points[0],
+        "extent": rnd(m.bounds),
+        "roads": [rnd(seg) for seg in lines],
+        "metrics": metrics,
+        "has_links": events is not None,
+        "geo": {
+            "crs": "EPSG:4326",
+            "coordinates": ["longitude", "latitude"],
+            "simulation_axes_m": ["south", "east"],
+            "bounds": [[west, south], [east, north]],
+            "road_source": fetch.BASE + fetch.files(city)[1],
+            "routing": "directed GraphML / length / Dijkstra",
+            "points_lonlat": wgs84(city, points[0]),
+        },
+    }
+
+
 def render(root):
+    import jax
+
+    from . import campus, world
+
     params = json.loads((root / "map.json").read_text())
     city = params["city"]
     mode = params.pop("relay_mode", "legacy")
     m = maps.read(**params)
-    roads, route = road_network(city)
+    initial = world.reset(m, jax.random.key(9832), False)
+    road = road_network(city)
+    results = json.loads((root / "results.json").read_text())
     traces = {}
-
-    def rnd(x):
-        return np.round(np.array(x, dtype=float), 1).tolist()
-
-    for f in sorted(root.glob("*.npz")):
-        with np.load(f, allow_pickle=False) as tape:
-            nodes = np.concatenate((np.full((1, 2), int(m.center)), tape["nodes"]))
-            paths = [
-                [rnd(route(int(a), int(b))) for a, b in zip(nodes[:-1, i], nodes[1:, i])]
-                for i in range(2)
-            ]
-            pos = np.concatenate(
-                (
-                    [np.array([m.bounds / 2, m.bounds / 2, m.nodes[m.center], m.nodes[m.center]])],
-                    tape["pos"],
-                )
+    for file in sorted(root.glob("*.npz")):
+        with np.load(file, allow_pickle=False) as tape:
+            events = (tape["agent"], tape["point"], tape["amount"]) if "amount" in tape else None
+            traces[file.stem] = episode(
+                city,
+                m,
+                road,
+                initial,
+                tape["pos"],
+                tape["relay"],
+                tape["nodes"],
+                tape["load"],
+                tape["sent"],
+                events,
+                results[file.stem]["original"],
             )
-            traces[f.stem] = {
-                "pos": rnd(pos),
-                "relay": tape["relay"].tolist(),
-                "paths": paths,
-                "load": rnd(tape["load"]),
-                "sent": rnd(tape["sent"]),
-            }
-    data = {
-        "bounds": rnd(m.bounds),
-        "roads": [rnd(seg) for seg in roads],
-        "points": rnd(m.points),
-        "city": city,
-        "relay_mode": mode,
-        "traces": traces,
-    }
-    (root / "replay.html").write_text(
-        PAGE.replace(
-            "/*DATA*/", json.dumps(data, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c")
-        )
-    )
+    if not traces:
+        raise ValueError("No evaluation archives found. Run hi test first.")
+    (root / "replay.html").write_text(campus.page(traces, mode), encoding="utf-8")
 
 
-PAGE = """<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>空地协同 · h/i-MADRL</title>
-<style>body{margin:3vh auto;width:min(1180px,95vw);font:16px system-ui;color:#182f3a;background:#eef1ed}section{display:flex;flex-wrap:wrap;gap:16px}
-article{background:#fff;padding:1.2em;flex:1;min-width:min(320px,80vw);border-radius:12px}canvas{width:100%;background:#fafaf6;margin-top:1em}
-select,button{padding:.45em;border:1px solid #bccace;border-radius:.4em;font:inherit;background:white}
-input{width:65%;accent-color:#097766}nav{display:flex;align-items:center;gap:16px;margin-block:16px}footer{line-height:1.7;font-size:14px}</style>
-<h1 id="title"></h1><section id="panels"></section><nav><button id="play">播放</button><input type="range" id="time" min="1" max="100" value="100"><output id="t"></output></nav>
-<footer>蓝色圆点为无人机，橙色方块为地面车，虚线表示选中的中继。绿色点越大，剩余数据越多。图中车辆沿有向最短路行驶，数据在各时隙末处理。道路 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>。</footer>
-<script>
-const d=/*DATA*/,el=id=>document.getElementById(id),time=el('time');
-el('title').textContent=d.city+'  /  '+d.points[0].length+(d.points.length>1?' 位移动用户':' 个聚类点')+'  /  '+d.relay_mode;
-const cards=['full','greedy'].map(first=>{
- const panel=document.createElement('article'),sel=document.createElement('select'),c=document.createElement('canvas'),p=document.createElement('p');
- for(const k in d.traces)sel.add(new Option(k,k));if(first in d.traces)sel.value=first;
- c.width=1200;c.height=1200*d.bounds[0]/d.bounds[1];
- panel.append(sel,c,p);el('panels').append(panel);sel.onchange=draw;return {sel,c,p};
-});
-function draw(){
- const n=Number(time.value),i=n-1;el('t').value=n+' / 100';
- for(const {sel,c,p} of cards){
- const s=d.traces[sel.value],ctx=c.getContext('2d'),scale=c.width/d.bounds[1],xy=([a,b])=>[b*scale,a*scale],points=d.points[d.points.length>1?n:0];
- ctx.clearRect(0,0,c.width,c.height);
- function path(pts,color,size){ctx.beginPath();pts.forEach(a=>ctx.lineTo(...xy(a)));ctx.strokeStyle=color;ctx.lineWidth=size;ctx.stroke()}
- d.roads.forEach(a=>path(a,'#d4dcdb',2.7));
- points.forEach((pt,k)=>{const r=s.load[i][k]/2000;ctx.fillStyle=r?'#34967f':'#c9cfcb';ctx.beginPath();ctx.arc(...xy(pt),3+7*r,0,7);ctx.fill()});
- const pos=s.pos[n];
- for(let k=0;k<2;k++){
- path(s.pos.slice(0,n+1).map(a=>a[k]),'#2177b6aa',4);
- path(s.paths[k].slice(0,n).flat(),'#d36724bc',5);
- ctx.setLineDash([12,9]);path([pos[k],pos[s.relay[i][k]+2]],'#293742',2.4);ctx.setLineDash([]);
- }
- pos.forEach((pt,k)=>{const [x,y]=xy(pt);ctx.fillStyle=k<2?'#135699':'#c04f0d';ctx.beginPath();if(k<2){ctx.arc(x,y,14,0,7);ctx.fill()}else ctx.fillRect(x-13,y-13,26,26)});
- const total=s.load[i].reduce((a,b)=>a+b,0);p.textContent='采集 '+(100-total/points.length/20).toFixed(2)+'%　当步 '+s.sent[i].reduce((a,b)=>a+b,0).toFixed(1)+' Mbit';
- }}
-let timer;time.oninput=draw;el('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;el('play').textContent='播放';return}if(+time.value===100)time.value=1;
-el('play').textContent='暂停';timer=setInterval(()=>{time.value++;draw();if(+time.value===100)el('play').click()},240);draw()};draw();
-</script></html>"""
 if __name__ == "__main__":
     render(Path(sys.argv[1]))

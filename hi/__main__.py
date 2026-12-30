@@ -89,7 +89,14 @@ def test(a, m):
         return (
             jax.jit(
                 lambda p: ppo.execute(
-                    m, p, jax.random.key(9832), kind, shifted=False, trace=True, relay_mode=a.relay_mode
+                    m,
+                    p,
+                    jax.random.key(9832),
+                    kind,
+                    shifted=False,
+                    trace=True,
+                    events=True,
+                    relay_mode=a.relay_mode,
                 )
             ),
             evaluate(m, kind, 9833, 128, a.relay_mode),
@@ -109,7 +116,10 @@ def test(a, m):
             np.savez_compressed(
                 a.out / f"{label}.npz",
                 pos=tape[0],
-                relay=tape[1],
+                relay=tape[1][0],
+                agent=tape[1][1],
+                point=tape[1][2],
+                amount=tape[1][3],
                 load=tape[2],
                 sent=tape[3],
                 nodes=tape[4],
