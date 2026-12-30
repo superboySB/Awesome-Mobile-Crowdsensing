@@ -1,5 +1,7 @@
 # t-LocPred · Stockholm 下一活跃日的第一站
 
+[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+
 查询日期和小时已知，输入来自此前的活跃日与签到记录。模型同时给出 64 × 64 兴趣区域排名和具体地点排名。**15,576 条留出查询的地点首选命中率为 22.72%**，历史频次为 17.48%。首选区域另计，命中率为 24.15%。
 
 ![Gowalla 测试月实测区域、模型首选区域与地点平均倒数排名](showcase/preview.svg)
@@ -70,3 +72,16 @@ BACKEND=gpu GPU=0 ./mcs-docker -m loc train --calendar --lr .0008 \
 训练种子 31，批量 64，18,000 次更新共 1,152,000 次样本抽取。每 600 次用完整 19,042 个验证查询比较 MRR。第 3,600 次取得 0.28739，末轮降至 0.28119。仅保存验证最优权重。实际训练设备为 RTX PRO 5000 72GB。若使用 CPU 镜像，略去 GPU 镜像构建与环境变量即可。输出路径需为新目录。
 
 本分支保留共用 Docker 镜像、数值工具和历史代码。通用空地协同训练、数据说明及其录制请看 [jax 主分支](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
+
+## 从模型推理到视频
+
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+
+```bash
+./replay-task runs/replay-check
+./mcs-docker -m mcs.recording jax-time-aware-location-prediction --regenerated runs/replay-check
+scripts/record.sh build
+scripts/record.sh runs/replay-check runs/movie
+```

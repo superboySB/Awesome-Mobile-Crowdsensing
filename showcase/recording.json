@@ -1,0 +1,41 @@
+{
+  "branch": "jax-time-aware-location-prediction",
+  "algorithm": "t-LocPred + first-visit calendar attention",
+  "checkpoint_sha256": "b75c5af13d8c0c1c54ce8f848416797af916099f8565538a659ff1b4a961a836",
+  "trace_sha256": "e96ee2d4d35034e6e13cf16513c479a45d473fb1c61ad67eb9b59d08b834b320",
+  "html_sha256": "7ab12dd580f5f171a11e960ddc26dcb05245c593cca6b599909f5412ca0a837e",
+  "video_sha256": "f10d33b9580a7c864c8fef4cc001c5f1ec36d0610dfdd9e6c090036b159368c3",
+  "poster_sha256": "b7ee39758cc09e9a02458be8b54db8bc295a89a61f5e3084b8e7d3e55b1e8d8c",
+  "poster_tick": 14,
+  "ticks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+  ],
+  "fps": 2,
+  "unique_screens": 22,
+  "viewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "chromium": "156.0.8078.159"
+}
