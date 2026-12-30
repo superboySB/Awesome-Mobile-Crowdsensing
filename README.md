@@ -1,10 +1,10 @@
 # DRL-MTVCS · 一对无人机在 20 张地图上采集
 
-[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+[完整录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json) · [原始图解](showcase/preview.svg)
 
 20 个场景使用局部坐标。最短路在合法动作图上计算，任务文件没有经纬度边界。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
 
-![第 17 张地图上首次试验的真实轨迹、采集量和电量](showcase/preview.svg)
+[![第 17 张地图上的双机航迹、采集量和电量](showcase/replay.gif)](showcase/replay.mp4)
 
 在 [BIT-MCS 的 20 份场景](mtvcs/tasks.json)上，两机从同一地点起飞，各自用 25 个动作控制移动，共享 5 座充电站。控制器在前 14 图训练，在第 15、16 图上选模，最终在其余四图取得 **0.28923 效率、99.41% 采集率**。此前同一多任务模型的复测效率为 0.12311。改进主要来自按可采位置规划路线，单独保留规则与初始化网络作对照。
 
@@ -79,13 +79,15 @@ GPU 编号按本机设备选择。仅用 CPU 时移除 `BACKEND=gpu`。如何再
 
 ## 从模型推理到视频
 
-[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页、MP4 和 GIF 的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
 
-先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，在 `runs/movie/` 生成 MP4 和循环 GIF。动图从录屏中等间隔抽取至多 80 帧，完整时序见交互回放。
 
 ```bash
 ./replay-task runs/replay-check
 ./mcs-docker -m mcs.recording jax-drl-mtvcs --regenerated runs/replay-check
 scripts/record.sh build
 scripts/record.sh runs/replay-check runs/movie
+# 只用仓库内的 MP4 重新生成 README 动图
+scripts/record.sh preview showcase runs/preview
 ```
