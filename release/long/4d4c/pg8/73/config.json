@@ -1,0 +1,34 @@
+{
+  "world": {
+    "city": "kaist",
+    "mode": "mobile",
+    "horizon": 120,
+    "limit": 0,
+    "drones": 4,
+    "cars": 4,
+    "interval": 30,
+    "road": true,
+    "road_map": 0,
+    "staging": "connected",
+    "relay": 500.0,
+    "battery": 359640.0,
+    "charging": true,
+    "radio": "scheduled",
+    "pd": true,
+    "jitter": 0.12,
+    "data_seed": 0
+  },
+  "train": {
+    "algo": "mabptt",
+    "seed": 73,
+    "batch": 128,
+    "updates": 10000,
+    "validation": 256,
+    "every": 200,
+    "lr": 0.0,
+    "window": 8,
+    "epochs": 3,
+    "minibatches": 4,
+    "team_pg": 8.0
+  }
+}

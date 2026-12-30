@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( $# > 1 )); then echo 'Usage: ./replay-task [directory]' >&2; exit 2; fi
+dest=${1:-runs/replay-check}
+[[ $dest == /* ]] || dest="$PWD/$dest"
+cd "$(dirname "$0")"
+mkdir -p runs
+stage=$(mktemp -d runs/replay.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+BACKEND=cpu ./mcs-docker -m mcs.showcase --out "$stage"
+mkdir -p -- "$dest"
+cp -- "$stage"/{trace.json,replay.html,replay.svg,replay.geojson} "$dest/"
+printf 'Open %s/replay.html\n' "$dest"

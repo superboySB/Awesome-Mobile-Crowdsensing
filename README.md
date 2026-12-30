@@ -1,14 +1,18 @@
 # Mobile Crowdsensing · JAX
 
-两架无人机和两辆车在 30 分钟内持续采集移动用户的数据，同时响应临时出现的求助。车可以沿真实路网行驶，无人机需要就近找到中继车辆。问题是怎样让分散在城市各处的用户保持数据新鲜，又能及时响应突发请求，控制全队能耗。
+[18 项实验录屏](docs/gallery.md) · [各任务训练与评测](#6-相关复现) · [多机多车完整复现](docs/convoy.md) · [旧版审计](docs/legacy.md)
 
-在 KAIST 的 92 条真实用户轨迹上，三个种子的 MAPPO 在独立抽取的 256 组起点与应急事件中，平均信息年龄（AoI）为 **3.74 步**，应急响应率 **94.1%**。同条件贪心策略分别为 11.32 步、24.0%。MAPPO 的用电量比贪心高约 3.6%。[逐局结果](release/report/kaist/episodes.csv) · [模型与训练记录](release/kaist) · [下载离线回放](release/report/replay/replay.html)
+无人机和地面车需要在 30 分钟内持续更新 92 位移动用户的数据，同时处理随机出现的应急请求。地面车沿 KAIST 道路行驶，无人机需要车辆中继。谁去响应，谁留下采集，什么时候返航充电，都会影响全队的信息年龄、等待时间和用电。
 
-**4 机 4 车、真实路网和 8 子信道调度** 下，增加团队策略梯度的 MA-BPTT 在三个训练种子上平均响应 **95.92%**，含未响应请求的平均等待为 **9.30 步**。建议从[编队复现实验](#编队实验)开始。[模型](release/fleet/pg8) · [12 种策略的离线回放](release/report/fleet/replay.html) · [分支目录](#6-相关复现)
+在路网 0 的 512 局配对评测中，**4 机 4 车**通过协同派单和 MA-BPTT 长训，将应急响应率由 **96.60% 提到 99.00%**，含未响应请求的平均等待从 **7.99 步降到 4.34 步**。新策略按三个训练种子等权平均。[队形迁移、封路与电池对照](#5-实测与边界) · [逐局结果](release/report/convoy.md)
 
-若还需要飞行控制、充电和封路，请看[完整链路与封路测试](#完整链路与封路测试)。严重封路时，先检查车辆是否能进入不同的路网连通区域。提前分区布车可明显减少中继盲区。
+[![4 机 4 车在封路和低电量下的同场对照，左侧启用返航，右侧由模型自行决定](showcase/poster.jpg)](showcase/replay.mp4)
 
-![同一测试局中 MAPPO 和贪心策略的航迹](release/report/replay/replay.svg)
+这段[实录 MP4](showcase/replay.mp4)来自路网 2 的一次低电量测试。双方使用相同的长训权重、4 机 4 车、8 个子信道和 160 kJ 初始电量。左侧允许低电量控制器接管返航。右侧完全由模型决定是否充电。[离线交互回放](showcase/replay.html)可选六个对照，支持逐步查看充电、航迹、通信与响应。[动作与权重哈希](showcase/trace.json) · [GeoJSON](showcase/replay.geojson) · [场景与统计口径](docs/convoy.md)
+
+这局开返航后响应 **21/21**，结束时无设备耗尽电量。关闭返航后响应 **12/21**，有 5 台设备耗尽。持续工作使全队耗电从 1,043.6 增至 1,499.6 kJ。单局用于检查行为，平均效果见 [512 局配对评测](#5-实测与边界)。
+
+另有 [6 机 3 车的 MA-BPTT 与 MAPPO 对照](showcase/6d3c/replay.mp4)和 [8 机 8 车的专训与迁移对照](showcase/8d8c/replay.mp4)。早期的[双机双车实验](#双机双车与算法对照)、[四机四车通信实验](#编队实验)和[封路实验](#完整链路与封路测试)保留了各自的权重和逐局报告。各节的场景和训练预算不同。
 
 ## 1. 先在 CPU 复算一局
 
@@ -20,12 +24,14 @@ cd Awesome-Mobile-Crowdsensing
 ./mcs-docker build
 ./mcs-docker -m mcs inspect --road
 ./mcs-docker -m mcs.verify
+./replay-task
+./mcs-docker -m mcs.recording jax --regenerated runs/replay-check
 ./mcs-docker -m pytest -q -p no:cacheprovider tests_jax
 ./mcs-docker -m mcs eval --policies greedy MAPPO=release/kaist/mappo/31/best.npz \
   --count 16 --replay --out runs/quickstart
 ```
 
-最后一条会评测 16 局，回放固定取编号 0。CPU 实测这 16 局 MAPPO 平均 AoI 3.79 步、响应率 95.1%。打开 `runs/quickstart/replay.html`，拖动时间轴、切换策略、检查剩余电量和服务链路。浏览器无需联网。`replay.svg` 可用作静态图，`replay.geojson` 含 WGS84 轨迹和事件，`summary.json` 与 `episodes.csv` 分别记录均值和每局指标。查看网页请先下载 HTML，GitHub 文件页只展示源文。
+`./replay-task` 重建首页录屏对应的 `runs/replay-check/replay.html`。最后一条另外评测双机双车 16 局，回放固定取编号 0。CPU 实测这 16 局 MAPPO 平均 AoI 3.79 步、响应率 95.1%。打开 `runs/quickstart/replay.html`，拖动时间轴、切换策略、检查剩余电量和服务链路。浏览器无需联网。`replay.svg` 可用作静态图，`replay.geojson` 含 WGS84 轨迹和事件，`summary.json` 与 `episodes.csv` 分别记录均值和每局指标。查看网页请先下载 HTML，GitHub 文件页只展示源文。
 
 `mcs-docker` 只读挂载项目，把 `runs/` 单独挂成可写目录，以调用者 UID/GID 运行，临时文件放入容器 tmpfs。构建需要网络，运行阶段禁用网络。镜像锁定 [Python 3.12 基础镜像](Dockerfile)、[JAX 0.12.0.1、NumPy 和 Optax](docker/requirements-cpu.lock) 及 [CUDA 12 运行库](docker/requirements-gpu.lock)。镜像内不复制源码，运行时挂载当前检出版本。Ray 是可选扩展，基础测试会单独跳过其模块，[RLlib 复现说明](docs/rllib.md) 包含专用镜像、官方检查和整局采样。
 
@@ -48,6 +54,18 @@ args=(--algo mappo --batch 128 --seed 31 --updates 3000 --validation 128 --every
 `--algo` 可选 `a2c`、`ippo`、`mappo`、`mabptt`。首次训练请用新目录。`last.npz` 记录当前网络、优化器、步数和历史最佳分数，配合固定种子与按步折叠的随机键恢复。`best.npz` 只存验证集最优 actor 和选择信息，可通过 `--init-actor` 用新的优化器微调。训练配置、验证曲线和计时分别写入 `config.json`、`validation.csv`、`timing.json`，TensorBoard 事件在 `tensorboard/`。发布目录保留最佳 actor 和训练记录，不含断点优化器。
 
 ### 复现全部实验
+
+当前主线的 12 组长训和 34 组配对评测可用下面的命令重建。建议先用 `--case 4d4c-relay` 复核一组。[多机多车实验说明](docs/convoy.md)列出每项的场景和选模规则。
+
+```bash
+export BACKEND=gpu GPU=0
+./mcs-docker -u -m mcs.convoy --case 4d4c-relay
+./mcs-docker -u -m mcs.convoy
+scripts/train_convoy.sh
+./mcs-docker -u -m mcs.convoy --root runs --out runs/retrained
+```
+
+以下脚本复现之前的算法、通信、城市迁移和部署对照。
 
 ```bash
 export BACKEND=gpu GPU=0
@@ -82,6 +100,7 @@ ROOT=runs/suite OUTPUT=runs/retrained scripts/eval_suite.sh all
 3. 默认在已过 30、60、90 步时各发布一个批次，每批 `max(1, 智能体数−1)` 个均匀随机位置。发布后才进入观测，下一时隙即可响应，最低等待 1 步。调度器按预计行程、已等待时间和中继距离做一对一派单，其他成员仍能顺路完成请求。只计首响应。等待时间包含截至终局仍未响应的请求。`--interval 0` 关闭应急。
 4. 每个体初始 359640 J。无人机采用旋翼功耗模型，车按移动与怠速分别计费。个体电量不足时停止服务，其余成员继续。`--charging` 启用五座站，100 米内等待可按 1500 W 补能，充电时不采集。这里的能耗统计是用电总量，不扣除补入的电量。
 5. `--radio range` 使用距离门限。`sinr` 在 28 GHz 路损上加入八子信道同频干扰与 3 Mbps 门限。`scheduled` 再按优先级为每个子信道只挑一个发射源。[公式与 UavNetSim 参考范围](docs/legacy.md) 解释了无线假设。中继目前只判断可达性，未实现完整分组网络。
+6. `--dispatch relay` 为已发布的请求分别匹配无人机与可达的车辆。`--staging coverage` 按道路连通区域和服务半径布车。`--reserve` 启用两步 PD 返航规划与车辆电量预留。`--peers` 使用排除自身的队友距离，须搭配相同观察版本的权重。具体约束与旧模型兼容方式见[控制器和场景](docs/convoy.md#控制器和场景)。
 
 ```bash
 # 真实道路、第二组封路、无人机离散 PD、充电
@@ -114,6 +133,50 @@ ROOT=runs/suite OUTPUT=runs/retrained scripts/eval_suite.sh all
 团队奖励为加权年龄减少量减去 0.025 倍当前加权 AoI、0.12 倍未结请求数和 0.008 倍当步用电 kJ，加上每个响应 1.5 和靠近请求的进展奖励。PPO 再加入 0.6 倍局部服务与中继奖励。MA-BPTT 直接优化团队奖励。选模使用另一套固定业务评分 `−加权 AoI − 0.3 × 含未结的平均等待 + 8 × 响应率 − 0.002 × 总用电 kJ`，这组权重是本分支的实验选择。
 
 ## 5. 实测与边界
+
+### 多机多车、备用电量与封路
+
+[34 组完整报告](release/report/convoy.md) · [逐模型 CSV](release/report/convoy.csv) · [54 组配对差值与区间](release/report/convoy.json) · [训练模型与验证曲线](release/long) · [复算步骤](docs/convoy.md)
+
+本轮增加 12 个模型，训练合计 1,797,120,000 个团队时隙。每组从未参与选模的种子 891203 派生 512 局，沿用 KAIST 的 92 条用户轨迹。每局有 120 个 15 秒时隙、8 个子信道，无人机按离散 PD 指令飞行，车辆沿真实道路行驶。常规工况每 30 步新增一批请求，数量为机车总数减一。等待时间计入到终局仍未完成的请求。AoI 为用户信息年龄，越低表示采集越及时。
+
+![不同队形、路网及电量下的响应率、等待、AoI 和耗电](release/report/convoy.svg)
+
+下表分开比较派单和权重。Field 是旧版四机四车策略，Relay 用协同派单重训四机四车，Mixed 共用一个网络轮换训练四种场景。后两列取三个训练种子的均值。每格列出 **应急响应率 / 平均等待步数**。首列与第三列对应图中前四组。
+
+| 队形 | 旧权重就近派单 | 旧权重协同派单 | Relay 协同派单 | Mixed 协同派单 |
+|---|---:|---:|---:|---:|
+| [4 机 4 车](release/report/convoy-4d4c-relay/episodes.csv) | 96.60% / 7.99 | 98.74% / 6.11 | 99.00% / 4.34 | 98.99% / 4.59 |
+| [6 机 3 车](release/report/convoy-6d3c-relay/episodes.csv) | 95.61% / 9.31 | 98.31% / 6.93 | 97.12% / 6.65 | 98.71% / 5.63 |
+| [8 机 8 车](release/report/convoy-8d8c-relay/episodes.csv) | 98.06% / 5.37 | 99.12% / 4.39 | 99.20% / 3.62 | 99.24% / 3.61 |
+| [5 机 2 车](release/report/convoy-5d2c-relay/episodes.csv) | 90.92% / 13.95 | 96.13% / 10.85 | 91.50% / 12.17 | 95.23% / 10.53 |
+
+只换派单就解释了四机四车大部分响应率增益。继续重训后，主要变化是等待、AoI 和用电。新旧权重都用协同派单时，AoI 从 7.93 降至 7.23 步，用电从 1,806 降至 1,455 kJ。五机两车没出现在训练中，地面中继较少，旧模型加协同派单仍有最高的响应率。Mixed 缩短了等待，但 AoI 达 10.68 步，比就近派单的 9.40 步高。
+
+六机三车专训时，训练和执行都用协同派单的 NativeRelay 响应率为 **98.97%**，等待 **5.03 步**。训练时用就近派单、执行时换成协同派单，结果为 98.65% 和 5.72 步。所有权重与测试配置见[实验说明](docs/convoy.md)。
+
+采用就近派单时，6 机 3 车的 MA-BPTT 专训策略响应率为 **96.43%**，同预算 MAPPO 为 90.69%，直接迁移 4 机 4 车长训策略为 93.61%。8 机 8 车的专训策略对比直接迁移，平均等待由 4.73 步降至 **3.57 步**，用电由 3,080.7 降至 2,645.2 kJ。两项专训实验各用一个训练种子。
+
+**低电量时的取舍**。在路网 0 上，4 机 4 车使用相同的三组 Relay 权重，电池容量降至每台 160 kJ。启用返航后响应率从 [70.68%](release/report/convoy-160kj-plain/summary.json) 升至 [98.82%](release/report/convoy-160kj-reserve/summary.json)，差值的 95% 配对区间为 +27.58 至 +28.71 个百分点。每局结束时平均耗尽的设备从 4.06 台降至 0。充电站平均补入 540.1 kJ，设备总耗电增加 439.8 kJ。该策略提高了可用时间，依赖补能站持续供能。
+
+**观测与迁移的限制**。排除自身后重新训练的 Peers 在四机四车中将同种子等待从 4.31 降至 4.06 步，五机两车的响应率却下降 3.97 个百分点。另用三套新生成的固定点测试，Relay 相比相同派单的 Field 等待更短，AoI 高出 1.22 至 3.67 步。迁移时应同时检查应急任务和日常采集。
+
+### 封路时怎样分配七台设备
+
+路网 3 被分成 51 个连通区域。以下各组共用 Relay 的三份权重，统一按道路覆盖布车，每 20 步出现 6 个请求，共 30 个。保持队伍规模、应急位置和八个子信道不变。几何上限只检查能否接近目标，忽略到达时间、信道竞争与耗电。
+
+| 队形 | 响应上限 | 实际响应 | 等待步数 | AoI | 用电 kJ |
+|---|---:|---:|---:|---:|---:|
+| [6 机 1 车](release/report/convoy-surge-6d1c/episodes.csv) | 42.98% | 36.61% | 39.35 | 15.24 | 1,805.6 |
+| [5 机 2 车](release/report/convoy-surge/episodes.csv) | 67.83% | 58.27% | 28.88 | 41.98 | 1,644.3 |
+| [4 机 3 车](release/report/convoy-surge-4d3c/episodes.csv) | 86.99% | 82.47% | 13.63 | 8.88 | 1,440.3 |
+| [3 机 4 车](release/report/convoy-surge-3d4c/episodes.csv) | 93.52% | 90.71% | 9.69 | 10.35 | 1,146.9 |
+| [2 机 5 车](release/report/convoy-surge-2d5c/episodes.csv) | 96.36% | 92.56% | 9.19 | 13.86 | 1,048.4 |
+| [1 机 6 车](release/report/convoy-surge-1d6c/episodes.csv) | 97.14% | 79.06% | 17.04 | 25.00 | 873.1 |
+
+在这张地图上，应急优先可选 2 机 5 车，兼顾移动用户新鲜度可选 3 机 4 车。继续增加车辆提高了几何上限，但只剩一架飞机时实际响应率下降。这组追加测试源于五机两车的失效案例，使用相同的评测样本，跨地图部署前仍需验证。
+
+### 双机双车与算法对照
 
 KAIST 主实验中 IPPO、MAPPO 和 MA-BPTT 用种子 31、73、211 各训练 3000 次，每次 128 局 × 120 步，即每个模型 4608 万团队时隙。每 100 次在同一批 128 个验证场景（80317）选最优，含第 0 次。测试用 350471 派生的 256 个场景，所有方法配对相同起点和请求。**真实用户轨迹在训练和测试间共享**。独立的是起点、应急位置与随机动作流。表中每种学习算法取三个种子的等权均值，原始结果见 [JSON](release/report/kaist/summary.json)。
 
@@ -199,10 +262,10 @@ BACKEND=gpu GPU=0 scripts/train_suite.sh field
 
 |路网|连通区域|集中出发的响应上限|PG8 集中出发|PG8 按面积布车|PG8 加连通与充电约束|约束布车后的 AoI|
 |---|---:|---:|---:|---:|---:|---:|
-|[0](release/report/field-0/summary.json)|1|99.4%|96.1%|97.2%|[96.7%](release/report/staged-0/summary.json)|7.73|
-|[1](release/report/field-1/summary.json)|49|69.4%|62.5%|95.5%|[95.5%](release/report/staged-1/summary.json)|7.90|
-|[2](release/report/field-2/summary.json)|51|61.0%|58.3%|[16.6%](release/report/area-2/summary.json)|[87.0%](release/report/staged-2/summary.json)|7.96|
-|[3](release/report/field-3/summary.json)|51|53.5%|49.2%|55.0%|[89.7%](release/report/staged-3/summary.json)|8.23|
+|[0](release/report/field-0/summary.json)|1|99.5%|96.1%|97.2%|[96.7%](release/report/staged-0/summary.json)|7.73|
+|[1](release/report/field-1/summary.json)|49|71.3%|62.5%|95.5%|[95.5%](release/report/staged-1/summary.json)|7.90|
+|[2](release/report/field-2/summary.json)|51|63.2%|58.3%|[16.6%](release/report/area-2/summary.json)|[87.0%](release/report/staged-2/summary.json)|7.96|
+|[3](release/report/field-3/summary.json)|51|55.7%|49.2%|55.0%|[89.7%](release/report/staged-3/summary.json)|8.23|
 
 布车约束针对第一次测试暴露的失效情况设计，因此又用种子 772049 独立抽取每组 256 个场景复核。路网 1、2、3 上，PG8 集中出发分别响应 [60.5%](release/report/new-1-central/summary.json)、[57.8%](release/report/new-2-central/summary.json)、[47.7%](release/report/new-3-central/summary.json)，约束布车后分别为 [95.1%](release/report/new-1-connected/summary.json)、[86.6%](release/report/new-2-connected/summary.json)、[88.7%](release/report/new-3-connected/summary.json)。分散布车让更多车辆实际参与服务，三组运行用电均上升。这里只验证相同地图上的新请求和起点。
 
@@ -210,38 +273,38 @@ BACKEND=gpu GPU=0 scripts/train_suite.sh field
 
 ## 6. 相关复现
 
-[BIT-MCS 公开仓库清单](docs/bit-mcs.md) 固定了核查时的上游提交、入口、数据和许可信息。各项复现独立维护，查看相应分支的 `docs/reproduce.md` 获取该任务的训练、评测和对照结果。原始 WarpDrive 文件仍留在本分支供审计，旧镜像与旧 checkpoint 未在新运行时验证，不应混用旧安装命令或把新分数当作旧论文的直接复测。
+[18 项实录与逐帧数据](docs/gallery.md)按提交固定了视频、HTML、模型和逐帧记录。每个任务在自己的分支运行。点击表中的项目名，可以查看该分支的入口、数据、训练命令和实验限制。原始上游提交、数据来源和许可见 [BIT-MCS 公开仓库清单](docs/bit-mcs.md)。
+
+这 18 个分支共用 [JAX 模拟与学习代码](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/commit/e7aeb7e09ac84097e5d72e36b1e56867d3c1dc7a)，另有各自的任务实现、权重、测试和回放。上游缺失的仿真器、数据和配置会影响比较。下面只比较各分支在同一口径下的新旧结果。原始 WarpDrive 文件供审计，旧镜像和旧权重未在新运行时验证。
 
 ### 选择任务
 
-点击实验名可查看该分支的容器、数据、训练命令、评测和已知差异。各分支从同一版 JAX 基座 `e2bd64a` 独立开发，保留当时的基座说明和权重。后续的四机四车策略梯度实验在当前 `jax` 分支。不同任务中的能效、奖励和时间单位各有定义，表中数值仅用于该行内部比较。
-
 | 采集与协同 | 场景与实现 | 复现实测与限制 |
 |---|---|---|
-| [hi-MADRL](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-hi-madrl/docs/reproduce.md) | 2 机 2 车、校园有向路网、NOMA、混合 PPO、h-CoPO、i-EOI | NCSU 和 Purdue 固定点扰动平均采集率 84.89%、89.57%。Purdue 单用 h-CoPO 能效更高。 |
-| [GCRL-min-AoI](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-gcrl-min-aoi/docs/reproduce.md) | 三校园关系图卷积、运动预测、有限深度规划 | Purdue、KAIST、NCSU 留出起点 AoI 2.889、2.439、5.806。三校均优于贪心，仍落后于同预算启发式搜索。 |
-| [DRL-UCS-AoI-Threshold](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-ucs-aoi-threshold/docs/reproduce.md) | 3 机、逐包队列、阈值惩罚、Transformer | 北京、旧金山采集率 96.04%、93.54%。清空记忆的对照表现接近。 |
-| [DRL-freshMCS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-freshmcs/docs/reproduce.md) | 双机多天线、IQN、循环网络、优先经验回放 | 三个种子原图 AoI 14.23–14.36 步，贪心 26.87 步。 |
-| [DRL-eFresh](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-efresh/docs/reproduce.md) | 采集、回传到基站、绕障与循环 PPO | 改进版在扰动集交付 99.26%，有绕障的贪心在原图能效略高。 |
-| [human_drone_SC](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-human-drone-sc/docs/reproduce.md) | 人机协同、充电、Cubic Map、FD-MAPPO | KAIST、NCSU 的局部执行调整后拦截约 42、13 次，采集 49.56%、31.02%。策略仍频繁提出不可行动作。 |
-| [MADRL-PosVCS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-madrl-posvcs/docs/reproduce.md) | 5 车、双层商场、两期指纹、约束 MAPPO、VIME | 128 局采集率 99.02%，两期均覆盖的点占 95.21%。使用路网先验。 |
-| [DRL-SIM](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-sim/docs/reproduce.md) | 10 车、社会关系、任务激励与贡献决策 | 1,024 局测试，IPPO 完成率 99.84%，原奖励提高车辆效用却降低发布方效用。 |
+| [hi-MADRL](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-hi-madrl/README.md) | 2 机 2 车、校园有向路网、NOMA、混合 PPO、h-CoPO、i-EOI | NCSU 移动点能效 6.08 → 8.22，固定点 8.34 → 8.28。固定点测试对中继带宽分配敏感。 |
+| [GCRL-min-AoI](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-gcrl-min-aoi/README.md) | 三校园关系图卷积、运动预测、有限深度规划 | NCSU 加训到 3,072 轮后平均 AoI 5.4121 步，原 768 轮为 5.4063。同预算无网络束搜索为 5.3785。 |
+| [DRL-UCS-AoI-Threshold](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-ucs-aoi-threshold/README.md) | 3 机、逐包队列、阈值惩罚、Transformer | 截止期感知 GTrXL 每城测 128 局。北京主分数 29.51 → 28.68，旧金山 31.26 → 30.23，旧金山超时率略升。 |
+| [DRL-freshMCS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-freshmcs/README.md) | 双机多天线、IQN、循环网络、优先经验回放 | 128 组未见起点，平均 AoI 从 14.305 降至 14.128 步，贪心为 21.579。每机比旧模型多耗 7.19 kJ。 |
+| [DRL-eFresh](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-efresh/README.md) | 采集、回传到基站、绕障与循环 PPO | 128 组需求扰动中，交付率 99.26% → 100.00%（四舍五入），碰撞 1.40 → 0。能效 6.828，贪心为 6.822。 |
+| [human_drone_SC](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-human-drone-sc/README.md) | 人机协同、充电、Cubic Map、FD-MAPPO | 限制策略熵后，KAIST 采集率 49.56% → 52.49%，平均拒绝指令 42.38 → 33.92 次。NCSU 采集率 31.02% → 32.19%。 |
+| [MADRL-PosVCS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-madrl-posvcs/README.md) | 5 车、双层商场、两期指纹、约束 MAPPO、VIME | 128 局中平均乘梯 50.38 → 5.71 次，采集率 99.02% → 99.30%。使用路网先验。 |
+| [DRL-SIM](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-sim/README.md) | 10 车、社会关系、任务激励与贡献决策 | 1,024 局中平台效用 17.995 → 19.342，每车效用 0.84613 → 0.83272。回放展示各车分账与贡献。 |
 
 | 能源与多任务 | 场景与实现 | 复现实测与限制 |
 |---|---|---|
-| [DRL-EC3](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-ec3/docs/reproduce.md) | 双机、连续动作、优先回放 MADDPG | 64 张新图加入规则模仿后能效 2.6090，纯 MADDPG 约 2.591。 |
-| [Edics](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-edics/docs/reproduce.md) | 上游与 EC3 代码相同，另做局部卷积和多步回报消融 | 单步 CNN 能效 2.60631，五步优先回放 2.58836。 |
-| [e-Divert](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-e-divert/docs/reproduce.md) | 有限补能、三帧卷积记忆、MADDPG | 64 张新图平均采集 99.984%，与主动补能规则差异未确定。 |
-| [jPPO-ConvNTM](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-jppo-convntm/docs/reproduce.md) | 联合 PPO 和卷积外部记忆 | 64 张新图采集与存活均 100%，记忆重置对照未显示稳定差异。 |
-| [DRL-CEWS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-cews/docs/reproduce.md) | 稀疏奖励、位置嵌入好奇心 | 缺原完整配置。按双机两站 100 点适配并保留单机数据对照。EMD 和无内在奖励的能效接近。 |
-| [DRL-MTVCS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-mtvcs/docs/reproduce.md) | 20 个任务、V-trace、PopArt、迁移与补能 | 初次跨图迁移不及单任务。加入返航和停留控制后，在新采样的 4 张留出任务上能效 0.12855，同规则无网络 0.11630。 |
-| [DRL-DisasterVC](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-disastervc/docs/reproduce.md) | 多头关系注意力、重复回放、目标网络、像素控制 | **缺公开 DisasterSim**。用 KAIST 点和合成楼体验证算法。已知布局能效 10.711，新楼体 3.334，跨楼体不及 IMPALA。 |
+| [DRL-EC3](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-ec3/README.md) | 双机、连续动作、优先回放 MADDPG | 128 张新图的平均航程 160.58 → 148.30，能效 2.59832 → 2.62073。同路径规则为 2.61835。 |
+| [Edics](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-edics/README.md) | 上游与 EC3 代码相同，另做局部卷积和多步回报消融 | 双尺度 CNN 和航点引导使平均能效 2.58909 → 2.61108。另测障碍旁停滞的一局及修复效果。 |
+| [e-Divert](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-e-divert/README.md) | 有限补能、三帧卷积记忆、MADDPG | 按需补能使平均补入量 123.01 → 104.75，采集率 99.993% → 99.082%。另测六张未完成地图的恢复策略。 |
+| [jPPO-ConvNTM](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-jppo-convntm/README.md) | 联合 PPO 和卷积外部记忆 | 128 张新图能效 1.29353 → 1.31793，采集率 100%。与纯直达规则的差异不显著。 |
+| [DRL-CEWS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-cews/README.md) | 稀疏奖励、位置嵌入好奇心 | 缺原完整配置。双机两站 100 点适配中，重访折扣能效 0.376482 → 0.376520，差异很小。 |
+| [DRL-MTVCS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-mtvcs/README.md) | 20 个任务、V-trace、PopArt、迁移与补能 | 4 个留出任务能效 0.12311 → 0.28923。仅用新版规划为 0.28759，主要收益来自规划。 |
+| [DRL-DisasterVC](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-disastervc/README.md) | 多头关系注意力、重复回放、目标网络、像素控制 | 缺原始 DisasterSim，使用 KAIST 点和合成楼体。8 套新布局上平均能效 7.650 → 12.836，已知布局的采集率略降。 |
 
 | 辅助预测 | 任务与数据 | 复现实测与限制 |
 |---|---|---|
-| [AttConvLSTM](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-attconvlstm/docs/reproduce.md) | 4 帧输入、5 步流入流出预测，替换为旧金山和 KAIST 轨迹 | 校准后旧金山 RMSE 0.431、KAIST 0.092。线性校准对照略好。 |
-| [Time-Aware-Location-Prediction](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-time-aware-location-prediction/docs/reproduce.md) | 按查询时间预测区域与下一地点，使用上游支持的 [Gowalla](https://snap.stanford.edu/data/loc-gowalla.html) | 测试 15,576 个查询，首选命中 22.39%，前五命中 37.14%。允许使用过去的签到。 |
-| [SIMS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-sims/docs/reproduce.md) | Ciao 商品评分类别预测，序列记忆与社交自编码 | 53,010 条测试评论，三种子平均 MRR 共评关系 0.59778、个人历史 0.59828。没有稳定的社交增益，不能直接推断地理位置。 |
+| [AttConvLSTM](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-attconvlstm/README.md) | 4 帧输入、5 步流入流出预测，替换为旧金山和 KAIST 轨迹 | 按时间留出，旧金山五步未校准 RMSE 0.45437 → 0.43107。不能直接对照上游数据集。 |
+| [Time-Aware-Location-Prediction](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-time-aware-location-prediction/README.md) | 按查询时间预测区域与下一地点，使用上游支持的 [Gowalla](https://snap.stanford.edu/data/loc-gowalla.html) | 15,576 个查询的首选地点命中率为 22.72%，历史频次为 17.48%。关闭记忆后 MRR 略高。 |
+| [SIMS](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-sims/README.md) | Ciao 商品评分类别预测，序列记忆与社交自编码 | 53,010 条评论的 MRR 为 0.59878，去除邻居输入后为 0.60203。未观察到社交增益。 |
 
 ### 从独立快照复核
 
@@ -253,6 +316,12 @@ scripts/check_branches.sh jax-hi-madrl
 scripts/check_branches.sh all
 ```
 
-[脚本](scripts/check_branches.sh)按[固定提交清单](scripts/branches.tsv)用 Git 和 tar 将每个实验解包到 `runs/branch-checks/` 下独立的新目录，保持当前分支及文件不变。每个目录可用于进一步执行其中的 `docs/reproduce.md`。脚本执行该任务的专用测试和随附基座的发布校验。涉及外部输入的测试会联网下载固定文件。完整评测和从零训练应按各分支的说明运行。重复核查会保留多份快照，可使用 `CHECK_ROOT` 指定其他数据盘路径。
+[批量检查脚本](scripts/check_branches.sh)使用[固定提交清单](scripts/branches.tsv)逐项解包到 `runs/branch-checks/session.*/` 下的新目录。可用 `CHECK_ROOT` 指定数据盘目录，用 `CHECK_JOBS=2` 同时核查两项。外部输入由相应的 Docker 下载脚本获取。脚本不会切换当前工作树或重新训练。
+
+1. 逐文件比对共用模拟器和学习器，执行各分支专用测试和发布校验。
+2. 从该任务的权重重新推理，逐字节比对 `showcase/trace.json` 和 `showcase/replay.html`。检查视频和缩略图与[发布记录](docs/recordings.json)一致。
+3. 跨分支检查模型、逐帧数据、HTML、MP4、缩略图是否重复。任一重复都会失败。通过后打开命令末尾打印的 `index.html`，即可离线浏览全部回放。
+
+各分支还提供独立的 `./replay-task` 和 `scripts/record.sh`。重录时容器里的 Chromium 操作页面时间轴，FFmpeg 编码输出。长轨迹保留全量数据，视频最多抽取 181 帧。换浏览器版本或编解码器可能改变视频字节。
 
 另有两个项目未纳入训练清单。[Cadre](https://github.com/BIT-MCS/Cadre) 面向 CARLA 视觉驾驶，依赖独立模拟器与感知模型，未用路网质点控制代替驾驶测试。[U21A20519](https://github.com/BIT-MCS/U21A20519) 是成果展示网站。预测分支单独评测，未把它们的预测引入主线策略或合并统计成绩。
