@@ -32,7 +32,7 @@ def blank():
     return State(h, h, j.zeros(SIZE), j.zeros((SLOTS, SIZE)), r, r, r, r, j.zeros((SLOTS, SLOTS)))
 
 
-def init(seed):
+def init(seed, adaptive=0):
     stream = iter(jax.random.split(jax.random.key(seed), 16))
 
     def weights(m, n, gain=1.0):
@@ -41,7 +41,7 @@ def init(seed):
     def fc(m, n, gain=1.0):
         return weights(m, n, gain), j.zeros(n)
 
-    return {
+    params = {
         "embedding": weights(CLASSES + 1, EMBED, 2.0),
         "controller": fc(HIDDEN + EMBED + SIZE, HIDDEN * 4),
         "interface": fc(HIDDEN, 4 * SIZE + 8),
@@ -52,6 +52,10 @@ def init(seed):
         "head": fc(HIDDEN, CLASSES),
         "prior": j.array([1.0, 0.4]),
     }
+    if adaptive:
+        params["trend"] = j.array([0.25, 0.5])
+        params["match"] = fc(HIDDEN, HIDDEN)
+    return params
 
 
 def linear(p, x):
@@ -115,12 +119,21 @@ def classify(p, sequence, profile, cfg):
     )
     own = enc[:, 0]
     if actors > 1:
-        context = jax.nn.relu(linear(p["social"], enc[:, 1:].reshape(batch, -1)))
+        neighbors = enc[:, 1:]
+        if cfg.adaptive:
+            score = (neighbors * linear(p["match"], own)[:, None]).sum(-1) / HIDDEN**0.5
+            active = (sequence[:, 1:] != 0).any(-1)
+            weights = jax.nn.softmax(j.where(active, score, -1e6), axis=1) * active
+            neighbors *= weights[..., None] * active.sum(-1)[:, None, None]
+        context = jax.nn.relu(linear(p["social"], neighbors.reshape(batch, -1)))
         context = context * (sequence[:, 1:] != 0).any((1, 2))[:, None]
     else:
         context = j.zeros_like(own)
     fused = jax.nn.relu(linear(p["fusion"], j.concatenate((own, context), 1)))
     logits = linear(p["head"], fused)
+    if cfg.adaptive:
+        profile, popularity = j.split(profile, 2, -1)
+        logits += p["trend"][0] * popularity / (1.0 + jax.nn.softplus(p["trend"][1]) * profile)
     if cfg.profile:
         recent = jax.nn.one_hot(sequence[:, 0].astype(j.int32) - 1, CLASSES)
         weighted = (recent * j.exp(-0.25 * j.arange(length)[::-1])[:, None]).sum(1)

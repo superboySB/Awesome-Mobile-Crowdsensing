@@ -1,6 +1,7 @@
 """Training and chronological validation with index-stable JAX batches."""
 
 import csv
+import itertools
 import json
 from dataclasses import asdict, dataclass
 from time import perf_counter
@@ -26,8 +27,11 @@ class Config:
     batch: int = 128
     every: int = 400
     lr: float = 0.001
+    adaptive: int = 0
 
     def __post_init__(self):
+        if self.adaptive not in (0, 1):
+            raise ValueError("Use --adaptive 0 or 1")
         if (
             self.graph not in ("peer", "trust", "none")
             or self.dnc not in (0, 1)
@@ -38,17 +42,32 @@ class Config:
             raise ValueError("Invalid training settings")
 
 
-def split(dataset, graph, name):
+def trends(dataset):
+    """Daily popularity of past eligible reviews. Never inspect same-day labels."""
+    stamps = dataset["time"]
+    boundaries = np.r_[0, np.flatnonzero(np.diff(stamps)) + 1, len(stamps)]
+    mass = np.zeros(data.CLASSES, np.float64)
+    out = np.empty((len(stamps), data.CLASSES), np.float32)
+    last = stamps[0]
+    for i, k in itertools.pairwise(boundaries):
+        mass *= 0.5 ** ((int(stamps[i]) - int(last)) / (30 * 86400))
+        out[i:k] = np.log((1 + mass) / (data.CLASSES + mass.sum()))
+        mass += np.bincount(dataset["label"][i:k], minlength=data.CLASSES)
+        last = stamps[i]
+    return out
+
+
+def split(dataset, graph, name, adaptive=0):
     s = data.bounds(dataset["time"])[name]
     views = {"none": [0], "trust": [0, 1, 2, 3, 4, 5], "peer": [0, 6, 7, 8, 9, 10]}[graph]
-    return tuple(
-        j.asarray(v)
-        for v in (dataset["sequence"][s][:, views], dataset["profile"][s], dataset["label"][s])
-    )
+    profile = dataset["profile"][s]
+    if adaptive:
+        profile = np.concatenate((profile, trends(dataset)[s]), -1).astype(np.float32)
+    return tuple(j.asarray(v) for v in (dataset["sequence"][s][:, views], profile, dataset["label"][s]))
 
 
 def build(cfg):
-    p = model.init(cfg.seed)
+    p = model.init(cfg.seed, cfg.adaptive)
     opt = optax.chain(
         optax.clip_by_global_norm(2.0),
         optax.adamw(
@@ -105,8 +124,8 @@ def run(cfg, out, resume=False, until=None):
         raise ValueError("Stopping point outside schedule")
     dataset = data.arrays()
     metadata = {"training": asdict(cfg), "dataset": data.digest(dataset)}
-    training = split(dataset, cfg.graph, "train")
-    validation = split(dataset, cfg.graph, "validation")
+    training = split(dataset, cfg.graph, "train", cfg.adaptive)
+    validation = split(dataset, cfg.graph, "validation", cfg.adaptive)
     state, update = build(cfg)
     predict = predictor(cfg)
     key = jax.random.key(cfg.seed + 1024)

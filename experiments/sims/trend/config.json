@@ -1,0 +1,15 @@
+{
+  "training": {
+    "graph": "peer",
+    "dnc": 1,
+    "ae": 0.035,
+    "profile": 1,
+    "seed": 1,
+    "updates": 16000,
+    "batch": 128,
+    "every": 800,
+    "lr": 0.00045,
+    "adaptive": 1
+  },
+  "dataset": "905cd9d99f43a41739b1814ade0d0a9b412634a8a88f1e89fb9868fa2d242767"
+}

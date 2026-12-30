@@ -38,7 +38,7 @@ def restore(path, checksum):
     sha = digest(path / "best.npz")
     if sha != timing["best_sha256"] or metadata["dataset"] != checksum:
         raise ValueError("Incompatible model or data")
-    initial = model.init(cfg.seed)
+    initial = model.init(cfg.seed, cfg.adaptive)
     p = load(path / "best.npz", initial)
     with np.load(path / "best.npz", allow_pickle=False) as saved:
         details = dict(step=int(saved["step"]), sha256=sha, **metadata["training"])
@@ -115,8 +115,8 @@ def run(out, paths):
     predictors = {}
     for i, path in enumerate(paths):
         cfg, initial, p, details = restore(path, checksum)
-        items = train.split(dataset, cfg.graph, "test")
-        shape = cfg.dnc, cfg.profile
+        items = train.split(dataset, cfg.graph, "test", cfg.adaptive)
+        shape = cfg.dnc, cfg.profile, cfg.adaptive
         if shape not in predictors:
             predictors[shape] = train.predictor(cfg)
         fn = predictors[shape]

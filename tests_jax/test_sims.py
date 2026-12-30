@@ -136,3 +136,21 @@ def test_split_run_and_checkpoint_verification(tmp_path, monkeypatch):
     report.restore(tmp_path / "resumed", data.digest(ds))
     with pytest.raises(ValueError):
         report.restore(tmp_path / "resumed", "wrong checksum")
+
+
+def test_daily_prior_excludes_same_timestamp_and_later_labels():
+    ds = data.build(*prefix())
+    scores = train.trends(ds)
+    np.testing.assert_allclose(scores[:3], -np.log(data.CLASSES))
+    changed = {**ds, "label": np.zeros_like(ds["label"])}
+    mutated = train.trends(changed)
+    np.testing.assert_array_equal(scores[:3], mutated[:3])
+    assert not np.array_equal(scores[-1], mutated[-1])
+
+
+def test_published_weekly_rank_totals():
+    from pathlib import Path
+
+    from mcs.verify import verify
+
+    verify(Path("showcase"))

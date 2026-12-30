@@ -1,6 +1,6 @@
 # 旧版 Mobile Crowdsensing 技术审计
 
-本页记录 `jax` 分支的起点 `main@54c7797`（2024-01-12）。行号均对应这个提交，其他分支单独注明。结论来自代码、提交历史和仓内数据核对。没有重跑旧镜像，也没有用旧提交消息代替实验结果。当前容器、模型和复现命令见 [项目首页](../README.md)，原论文清单见 [旧版 README](original-readme.md#related-papers-of-our-group)。
+本页记录 `jax` 分支的起点 `main@54c7797`（2024-01-12）。行号均对应这个提交，其他分支单独注明。结论来自代码、提交历史和仓内数据核对。没有重跑旧镜像，也没有用旧提交消息代替实验结果。当前容器、模型和复现命令见 [项目首页](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)，原论文清单见 [旧版 README](original-readme.md#related-papers-of-our-group)。
 
 要核对任意历史片段，可以直接用 Git 读取，保留当前工作树。
 
