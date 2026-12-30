@@ -26,6 +26,7 @@ class Task(NamedTuple):
     node: jax.Array
     background: jax.Array
     moves: jax.Array
+    route: jax.Array
 
 
 class State(NamedTuple):
@@ -39,7 +40,8 @@ class State(NamedTuple):
     steps: jax.Array
 
 
-def scenarios():
+def scenarios(routed=False):
+    from .routing import table
     raw = DATA.read_bytes()
     if sha256(raw).hexdigest() != CHECKSUM:
         raise ValueError("Unexpected task data")
@@ -60,8 +62,9 @@ def scenarios():
         start = np.asarray(item["INIT_POSITION"][1:], np.float32)
         moves = np.array(item["DiscreteToContinuous"], np.float32)
         node = (xy.astype(np.int32) * [16, 1]).sum(-1).astype(np.int32)
+        route = table(xy, amount, stations, wall, item["RANGE"], moves) if routed else np.empty((0, 0), np.uint16)
         tasks.append(
-            Task(xy, amount, stations, wall, start, np.float32(item["RANGE"]), node, background, moves)
+            Task(xy, amount, stations, wall, start, np.float32(item["RANGE"]), node, background, moves, route)
         )
     return jax.tree.map(lambda *xs: j.asarray(np.stack(xs)), *tasks)
 

@@ -1,5 +1,7 @@
 # DRL-MTVCS 的多任务车群感知复现实验
 
+> 这里保留首轮实验、原始任务与上游差异。当前长训权重、配对复测与逐步回放见[本分支首页](../README.md)。
+
 目标是共享一套控制器，在多张地图上提高采集量与地理公平性，并减少移动和采集的总能耗。基准来自 [Liu 等人的 INFOCOM 2020 论文](https://ieeexplore.ieee.org/document/9155393)和 [BIT-MCS/DRL-MTVCS 的固定版本 780e0b4](https://github.com/BIT-MCS/DRL-MTVCS/tree/780e0b41d3fff54c8fa5ea0335979b3f1ec1f225)。分支内保留了 20 份原始任务配置。上游没有提供证明这些坐标来自真实现场采样的材料，因此下文称为原始基准地图。
 
 ## 从已训练策略开始

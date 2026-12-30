@@ -63,9 +63,10 @@ def run(paths, out, pairs, seed, deploy=False):
             raise ValueError(f"Choose a unique model directory name for {path}")
         init, params, meta = restore(path)
         if i == 0:
-            policies["initial"] = ("learned", init)
-            policies["mode"] = ("mode", params)
-        policies[path.name] = ("learned", params)
+            policies["initial"] = ("routed" if meta.get("routed") else "learned", init)
+            if not meta.get("routed"):
+                policies["mode"] = ("mode", params)
+        policies[path.name] = ("routed" if meta.get("routed") else "learned", params)
         checkpoints[path.name] = meta
     if deploy:
         policies["rules"] = ("rules", None)
@@ -73,7 +74,10 @@ def run(paths, out, pairs, seed, deploy=False):
         policies["idle_rules"] = ("idle_rules", None)
         policies["efficient"] = ("efficient", policies[paths[0].name][1])
     out.mkdir(parents=True, exist_ok=False)
-    tasks = world.scenarios()
+    routed = any(meta.get("routed") for meta in checkpoints.values())
+    tasks = world.scenarios(routed)
+    if routed:
+        policies["route_rule"] = ("route_rule", None)
     ids = j.repeat(j.arange(20), pairs)
     keys = paired_keys(seed, 20 * pairs)
     evaluate = {k: rollout.evaluator(k) for k in {name for name, p in policies.values()}}

@@ -17,14 +17,16 @@ from . import learn, rollout, world
 
 def run(cfg, out, resume=False, until=None):
     stop = cfg.updates if until is None else until
+    if cfg.routed == 2 and cfg.shaping != 1.:
+        raise ValueError("The cost-aware variant has a fixed training reward")
     if not 1 <= stop <= cfg.updates:
         raise ValueError("Stopping point must lie inside the training schedule")
-    tasks = world.scenarios()
+    tasks = world.scenarios(cfg.routed)
     state, update = learn.build(cfg, tasks)
     ids = j.repeat(j.array([14, 15]), cfg.validation)
     val_tasks = learn.indexed(tasks, ids)
     val_keys = paired_keys(80317, len(ids))
-    validate = rollout.evaluator()
+    validate = rollout.evaluator("routed" if cfg.routed else "learned")
     key = jax.random.key(cfg.seed + 1024)
     out.mkdir(parents=True, exist_ok=resume)
     cfg_path, log = out / "config.json", out / "validation.csv"
@@ -76,7 +78,9 @@ def run(cfg, out, resume=False, until=None):
             row.update({k: float(v.mean(dtype=np.float64)) for k, v in scores.items()})
             if not np.isfinite(list(row.values())).all():
                 raise FloatingPointError(row)
-            if row["efficiency"] > best_score:
+            # Compare trained models to the initial policy explicitly in the
+            # routed-2 experiment. The first pilot selected initialization.
+            if row["efficiency"] > best_score and (cfg.routed != 2 or i):
                 best_score = row["efficiency"]
                 save(best, state[0], step=i, score=best_score)
             rows.append(row)

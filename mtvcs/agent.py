@@ -39,9 +39,13 @@ def linear(layer, x):
     return x @ w + b
 
 
-def observe(task, s):
+def observe(task, s, routed=False):
     geo = world.geometry(task, s)
     actions, valid = world.options(task, s, geo)
+    if routed:
+        from .routing import prior
+        score = prior(task, s, geo, actions)
+        actions = j.concatenate((actions, score[..., None]), axis=-1)
     return (world.image(task, s), actions, valid), geo
 
 
@@ -64,8 +68,10 @@ def forward(p, hc, obs):
     c = jax.nn.sigmoid(f + 1) * c + jax.nn.sigmoid(i) * j.tanh(g)
     h = jax.nn.sigmoid(o) * j.tanh(c)
     context = linear(p["context"], h).reshape(n, 2, 1, 32)
-    choices = j.tanh(context + linear(p["action"], options))
+    choices = j.tanh(context + linear(p["action"], options[..., :13]))
     logits = linear(p["score"], choices)[..., 0] + linear(p["policy"], h).reshape(n, 2, 25)
+    if options.shape[-1] == 14:
+        logits = options[..., 13] + 2 * j.tanh(logits)
     return (h, c), j.where(valid, logits, -1e8)
 
 

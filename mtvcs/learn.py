@@ -25,6 +25,7 @@ class Training:
     popart: int = 1
     every: int = 200
     validation: int = 8
+    routed: int = 0
 
     def __post_init__(self):
         if (
@@ -37,6 +38,7 @@ class Training:
             self.tasks not in ("single", "transfer", "all")
             or self.lag not in (0, 1)
             or self.popart not in (0, 1)
+            or self.routed not in (0, 1, 2)
         ):
             raise ValueError("Invalid training configuration")
 
@@ -133,6 +135,14 @@ def objective(p, pop, ids, trajectory, cfg, last_chunk):
     entropy = masked(-(j.exp(logp) * logp).sum(-1).mean(-1))
     aux = pixel_loss(p, h, obs[0], action, discount, active) if cfg.pixel else j.array(0.0)
     total = actor + 0.25 * critic - cfg.entropy * entropy + cfg.pixel * aux
+    if cfg.routed == 2:
+        # Prefer staying at productive sites and shorter routes when the
+        # guidance field offers several feasible moves. Preserve exploration.
+        candidates = obs[1][:-1]
+        productivity = candidates[..., 1] * candidates[..., 10]
+        scores = candidates[..., 13] + 3 * productivity - 2.5 * candidates[..., 11]
+        teacher = jax.nn.softmax(j.where(obs[2][:-1], scores, -1e8))
+        total += .45 * masked(-(teacher * logp).sum(-1).mean(-1))
     return total, (
         target,
         {
@@ -172,7 +182,7 @@ def build(cfg, tasks):
 
         ids, runner = jax.lax.cond(index % chunks == 0, fresh, lambda: (ids, runner))
         cur = indexed(tasks, ids)
-        runner, tape = rollout.collect(behavior, cur, runner, sample, cfg.unroll, cfg.shaping)
+        runner, tape = rollout.collect(behavior, cur, runner, sample, cfg.unroll, cfg.shaping, cfg.routed)
 
         def loss(x):
             return objective(x, pop, ids, tape, cfg, index % chunks == chunks - 1)

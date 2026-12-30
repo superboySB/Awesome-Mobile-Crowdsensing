@@ -37,14 +37,17 @@ def conserve(logits, x, valid, task, state):
 
 def act(params, tasks, runner, keys, method="learned"):
     states, hc, previous = runner
-    obs, geo = jax.vmap(agent.observe)(tasks, states)
+    guided = method in ("routed", "route_rule")
+    obs, geo = jax.vmap(lambda t, s: agent.observe(t, s, guided))(tasks, states)
     _frame, features, valid = obs
-    if method in ("learned", "mode", "assisted", "efficient"):
+    if method in ("learned", "mode", "assisted", "efficient", "routed"):
         hc, logits = agent.forward(params, hc, (*obs, previous))
         if method == "assisted":
             logits = reserve_scores(logits, features, valid)
         elif method == "efficient":
             logits = conserve(logits, features, valid, tasks, states)
+    elif method == "route_rule":
+        logits = j.where(valid, features[..., 13], -1e8)
     elif method == "idle_rules":
         logits = conserve(j.zeros(valid.shape), features, valid, tasks, states)
     elif method == "rules":
@@ -72,7 +75,7 @@ def act(params, tasks, runner, keys, method="learned"):
     return (nxt, hc, agent.previous(action, raw)), ((*obs, previous), logits, action, raw, done)
 
 
-def collect(params, tasks, runner, key, steps, shaping):
+def collect(params, tasks, runner, key, steps, shaping, routed=False):
     def potential(s):
         metrics = jax.vmap(world.metrics)(tasks, s)
         mass = (tasks.amount - s.left).sum(-1)
@@ -84,16 +87,23 @@ def collect(params, tasks, runner, key, steps, shaping):
 
     def tick(state, key):
         before = state[0]
-        new, data = act(params, tasks, state, jax.random.split(key, len(before.pos)))
+        new, data = act(params, tasks, state, jax.random.split(key, len(before.pos)), "routed" if routed else "learned")
         obs, logits, action, raw, done = data
-        reward = 0.1 * raw + shaping * (potential(new[0]) - potential(before))
+        if routed == 2:
+            # Source reward gives credit for repeatedly re-entering a station.
+            # Differentiate action costs from unavoidable sensing expenditure.
+            gained = (before.left - new[0].left).sum(-1)
+            distance = ((new[0].used - before.used).sum(-1) - gained) * 10.
+            reward = 2 * gained - distance + .01 * raw
+        else:
+            reward = 0.1 * raw + shaping * (potential(new[0]) - potential(before))
         active = (before.energy > world.EPS).any(-1)
         return new, (obs, logits, action, reward, done, active)
 
     end, (obs, logits, action, reward, done, active) = jax.lax.scan(
         tick, runner, jax.random.split(key, steps)
     )
-    observed, _ = jax.vmap(agent.observe)(tasks, end[0])
+    observed, _ = jax.vmap(lambda t, s: agent.observe(t, s, routed))(tasks, end[0])
     obs = jax.tree.map(lambda x, y: j.concatenate((x, y[None])), obs, (*observed, end[2]))
     return end, (runner[1], obs, logits, action, reward, done, active)
 

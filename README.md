@@ -1,155 +1,74 @@
-# DRL-MTVCS 的多任务车群感知复现实验
+# DRL-MTVCS · 一对无人机在 20 张地图上采集
 
-**[打开该实验的完整复现说明](docs/reproduce.md)** · [基座与其他任务](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)
+![第 17 张地图上首次试验的真实轨迹、采集量和电量](showcase/preview.svg)
 
-从仓库根目录运行以下命令，再按上方说明评测已发布模型或重新训练。
+在 [BIT-MCS 的 20 份场景](mtvcs/tasks.json)上，两机从同一地点起飞，各自用 25 个动作控制移动，共享 5 座充电站。控制器在前 14 图训练，在第 15、16 图上选模，最终在其余四图取得 **0.28923 效率、99.41% 采集率**。此前同一多任务模型的复测效率为 0.12311。改进主要来自按可采位置规划路线，单独保留规则与初始化网络作对照。
 
-```bash
-git switch jax-drl-mtvcs
-./mcs-docker build
-```
+[离线控制台](showcase/replay.html) · [400 次连续决策](showcase/trace.json) · [本次模型](experiments/mtvcs/cost/best.npz) · [逐图结果](experiments/mtvcs/comparison/by_task.csv) · [原始任务及六组消融](docs/reproduce.md)
 
-<details><summary>展开 JAX 基座文档与通用空地协同实验</summary>
+## 用 Docker 重建这次飞行
 
-# Mobile Crowdsensing · JAX
-
-两架无人机和两辆车在 30 分钟内持续采集移动用户的数据，同时响应临时出现的求助。车可以沿真实路网行驶，无人机需要就近找到中继车辆。问题是怎样让分散在城市各处的用户保持数据新鲜，又能及时响应突发请求，控制全队能耗。
-
-在 KAIST 的 92 条真实用户轨迹上，三个种子的 MAPPO 在独立抽取的 256 组起点与应急事件中，平均信息年龄（AoI）为 **3.74 步**，应急响应率 **94.1%**。同条件贪心策略分别为 11.32 步、24.0%。MAPPO 的用电量比贪心高约 3.6%。[逐局结果](release/report/kaist/episodes.csv) · [模型与训练记录](release/kaist) · [下载离线回放](release/report/replay/replay.html)
-
-![同一测试局中 MAPPO 和贪心策略的航迹](release/report/replay/replay.svg)
-
-## 1. 先在 CPU 复算一局
-
-需要 Linux x86-64、Git 和 Docker。GPU 训练还要求已有的 NVIDIA 驱动及 Docker GPU 支持。基础场景和已训练策略随仓库提供。以下命令都从仓库根目录执行，无需宿主 Python、Conda、CUDA Toolkit、SSH 服务或实验平台账号。
+在有 Git 和 Docker 的机器上执行。已有本分支时，从构建镜像开始。计算容器禁用网络，基准、解析器、训练代码和权重都在仓库中。仅构建镜像需要获取依赖。
 
 ```bash
-git clone -b jax https://github.com/superboySB/Awesome-Mobile-Crowdsensing.git
+git clone -b jax-drl-mtvcs --single-branch https://github.com/superboySB/Awesome-Mobile-Crowdsensing.git
 cd Awesome-Mobile-Crowdsensing
 ./mcs-docker build
-./mcs-docker -m mcs inspect --road
+./replay-task
 ./mcs-docker -m mcs.verify
-./mcs-docker -m pytest -q -p no:cacheprovider tests_jax
-./mcs-docker -m mcs eval --policies greedy MAPPO=release/kaist/mappo/31/best.npz \
-  --count 16 --replay --out runs/quickstart
+./mcs-docker -m pytest -q -p no:cacheprovider tests_jax/test_showcase.py tests_jax/test_mtvcs.py
 ```
 
-最后一条会评测 16 局，回放固定取编号 0。CPU 实测这 16 局 MAPPO 平均 AoI 3.79 步、响应率 95.1%。打开 `runs/quickstart/replay.html`，拖动时间轴、切换策略、检查剩余电量和服务链路。浏览器无需联网。`replay.svg` 可用作静态图，`replay.geojson` 含 WGS84 轨迹和事件，`summary.json` 与 `episodes.csv` 分别记录均值和每局指标。查看网页请先下载 HTML，GitHub 文件页只展示源文。
+打开 `runs/replay-check/replay.html`。先拖到第 0 步看共同起点，再逐帧查看两机的 5×5 动作格、充电和数据消耗。页面离线可用，`./replay-task runs/my-flight` 可指定输出目录。默认图为留出任务 17 的 trial 0，种子 7306，直接对应[逐局表](experiments/mtvcs/comparison/episodes.csv)。第 0 帧表示初态，`updated` 按零起点位编号记录更新后的余量比例。每帧的 `command` 是两个动作编号，12 为原地停留。
 
-`mcs-docker` 只读挂载项目，把 `runs/` 单独挂成可写目录，以调用者 UID/GID 运行，临时文件放入容器 tmpfs。构建需要网络，运行阶段禁用网络。镜像锁定 [Python 3.12 基础镜像](Dockerfile)、[JAX 0.12.0.1、NumPy 和 Optax](docker/requirements-cpu.lock) 及 [CUDA 12 运行库](docker/requirements-gpu.lock)。镜像内不复制源码，运行时挂载当前检出版本。Ray 是可选扩展，基础测试会单独跳过其模块，[RLlib 复现说明](docs/rllib.md) 包含专用镜像、官方检查和整局采样。
+[校验命令](mcs/verify.py)核对最佳权重的 SHA-256、训练预算、验证曲线选模结果和质量守恒，然后在 CPU 上重新执行 [IMPALA 推理](mcs/task.py)，逐字节比较本任务的 JSON、HTML 与 SVG。模型 SHA-256 是 `eb19e38085cbd6ac45ee5d16b36314bb40fe067e58d7deaf165f67c1ae17589a`。用不同 JAX 版本或 GPU 重训可能使采样路径分叉。
 
-## 2. 从零训练、恢复、评测
+## 这次为什么改变路径规划和训练信号
+
+此前的策略仅按当前可采量和到站距离作局部判断。充电优先于采集，直接飞到靠近充电站的数据点可能一直取不到数据。奖励里反复进站也能加分，导致额外移动。此次保留每个时隙的原始任务奖励用于报告，分两次处理问题。
+
+1. [可采位置与最短路](mtvcs/routing.py)按半单位坐标构造 32×32 有向图。边通过模拟器相同的六处障碍检查，反向多源 Dijkstra 分别求到可采位置和充电位置的路程，精度为 1/8。每机负责一半地图，伙伴耗尽时可接管任务。电量低于 5 时返航，在站内充至至少 25 后可离开。完成本区可达任务后停留。规划用静态地图和当步数据余量，外侧仍由实际仿真器裁剪电量不足的运动。
+2. [卷积与 LSTM 策略](mtvcs/agent.py)在每个动作的规划分数上叠加幅度受限的 `2 tanh(logit)`，这让规则和网络贡献可分别评估。迁移训练延续 [V-trace、分任务 PopArt、像素控制](mtvcs/learn.py)。首轮 `routed` 保留原训练奖励，验证效率从 **0.40431 降至 0.39450**，选中的竟是第 0 步。保留[完整曲线](experiments/mtvcs/routed/validation.csv)，表中这行与初始策略相同。
+3. 后续 `cost` 用两倍本步采集量减去尝试移动距离，再加 0.01 倍原始奖励，另加权重 0.45 的交叉熵辅助损失，偏好能持续采集的停留和短程动作。同步下调学习率和熵权重。每 227 次更新及末次用任务 15–16 各 16 局验证，在训练过的参数中按平均能效选出第 **4994** 次更新。整个[验证过程](experiments/mtvcs/cost/validation.csv)包含第 0 步，单独报告初始化结果。
+
+## 复查迁移结果
+
+下表是留出任务 17–20 各 16 次的配对均值。效率为每局采集比例乘按采集质量计算的 Jain 公平指数，再除以累计耗能 E，E 按单机满电量 30 归一化。统计时先逐局计算。动作采样按任务和局号共享随机数。初次实验时已经查看过这四张图，因此本轮结果用于后续工程调优，只有四个不同的留出场景。
+
+| 策略 | 能效 ↑ | 采集率 | 公平指数 | E ↓ | 全 20 图能效 |
+|---|---:|---:|---:|---:|---:|
+|均匀随机|0.04769|43.72%|0.3518|3.458|0.06179|
+|合法随机|0.05594|48.37%|0.3870|3.546|0.07302|
+|即时贪心|0.02591|10.04%|0.0786|0.329|0.03989|
+|前沿规则|0.10707|55.50%|0.4139|2.317|0.17980|
+|上一版 transfer|0.12311|58.68%|0.4555|2.328|0.15658|
+|零网络路径规则|0.28759|99.41%|0.7563|2.912|0.32383|
+|带规划的初始网络|0.28757|99.41%|0.7563|2.911|0.32389|
+|首轮 routed，选中第 0 步|0.28757|99.41%|0.7563|2.911|0.32389|
+|**cost，选中第 4,994 步**|0.28923|99.41%|0.7563|2.893|0.32616|
+
+与单独的路径规则相比，训练模型的四图平均能效提升 **0.00163**，四张图分别提升 0.00156、0.00225、0.00181、0.00090。主要收益是较少的无效位移。第 19 图平均只完成 97.65%，并未采空所有点。与旧版 transfer 相比，采集更多且公平性提高，但累计耗能从 2.328 升至 2.893。小样本和单训练种子不足以断言在新地图或重训中也稳定占优。
 
 ```bash
-export BACKEND=gpu GPU=0
-./mcs-docker build
-./mcs-docker -c 'import jax; print(jax.devices())'
-./mcs-docker -m pytest -q -p no:cacheprovider tests_jax
-
-# 先跑到 100 次更新，再用完全相同的计划恢复到 3000 次
-args=(--algo mappo --batch 128 --seed 31 --updates 3000 --validation 128 --every 100 --out runs/example)
-./mcs-docker -m mcs train "${args[@]}" --until 100
-./mcs-docker -m mcs train "${args[@]}" --resume
-./mcs-docker -m mcs eval --count 256 --policies greedy random MAPPO=runs/example/best.npz \
-  --replay --out runs/example/test
+base=experiments/mtvcs
+./mcs-docker -m mtvcs report runs/review "$base/cost" "$base/routed" "$base/transfer" --pairs 16 --seed 7306
+for f in episodes.csv by_task.csv summary.json; do cmp "$base/comparison/$f" "runs/review/$f"; done
 ```
 
-`--algo` 可选 `ippo`、`mappo`、`mabptt`。首次训练请用新目录。`last.npz` 记录当前网络、优化器、步数和历史最佳分数，配合固定种子与按步折叠的随机键恢复。`best.npz` 只存验证集最优 actor 和选择信息，可通过 `--init-actor` 用新的优化器微调。训练配置、验证曲线和计时分别写入 `config.json`、`validation.csv`、`timing.json`，TensorBoard 事件在 `tensorboard/`。发布目录保留最佳 actor 和训练记录，不含断点优化器。
+[汇总统计](experiments/mtvcs/comparison/summary.json)给出分组均值与相对合法随机、前沿规则的差值。[训练与评估图](experiments/mtvcs/comparison/results.svg)左侧是留出任务，右侧是验证曲线。首轮的无像素控制、无 PopArt、无额外奖励等实验仍见[详细记录](docs/reproduce.md)。
 
-### 复现全部实验
+## 从头训练
+
+下面依次训练上一版、第一次路径试验、代价敏感模型并生成新回放。请使用新目录。两个路径试验都使用种子 1，48 个环境、20 步展开、18,000 次更新，计 **1,728 万个环境时隙**。提前耗尽时填充截止状态并屏蔽之后的损失。验证种子 80317 与报告种子分开。实测在共享的 RTX PRO 5000 72GB Blackwell 上完成，[训练计时](experiments/mtvcs/cost/timing.json)记录 JAX 版本及完整时隙数。
 
 ```bash
-export BACKEND=gpu GPU=0
-# 使用发布权重做全套评测，结果放在 runs/report/
-scripts/eval_suite.sh all
-./mcs-docker -m mcs.curves
-
-# 或从零复训，再用自己训练的模型复算
-scripts/train_suite.sh all
-ROOT=runs/suite OUTPUT=runs/retrained scripts/eval_suite.sh all
-./mcs-docker -m mcs.curves --root runs/suite --out runs/retrained/validation.svg
+BACKEND=gpu ./mcs-docker build
+export GPU=0
+BACKEND=gpu ./mcs-docker -m mtvcs train runs/transfer
+BACKEND=gpu ./mcs-docker -m mtvcs train runs/routed --routed 1 --updates 18000 --batch 48 --unroll 20 --entropy .015 --pixel .02 --every 300 --validation 16
+BACKEND=gpu ./mcs-docker -m mtvcs train runs/cost --routed 2 --updates 18000 --batch 48 --unroll 20 --learning-rate .00025 --entropy .008 --pixel .02 --every 227 --validation 16
+./mcs-docker -m mtvcs report runs/retrained runs/cost runs/routed runs/transfer --pairs 16 --seed 7306
+MODEL=runs/cost ./replay-task runs/new-flight
 ```
 
-训练套件可分为 `ppo`、`bptt`、`roads`、`sf`、`radio`、`hybrid`。不同组可在独立卡上并行，`hybrid` 要等 `roads` 的 MAPPO 完成。每次只向容器暴露显式选择的一张卡，关闭 JAX 预占显存。评测分组见 [eval_suite.sh](scripts/eval_suite.sh)。只测 CPU 可设置 `BACKEND=cpu`。共享服务器先核查 Docker 数据目录和空闲 GPU，把整个项目放到数据盘再运行。禁止把凭据放进构建上下文。
-
-## 3. 数据、动作和通信链路
-
-| 输入 | KAIST | San Francisco |
-|---|---:|---:|
-| 轨迹 ID 数 / 帧数 | 92 / 121 | 536 / 121 |
-| 地图宽 × 高，米 | 2100.21 × 2174.93 | 6951 × 7734 |
-| 机 / 车感知半径，米 | 200 / 200 | 500 / 250 |
-| 常规 AoI 阈值，步 | 10 | 30 |
-| 静态目标 | 187 | 251，带权重和到达表 |
-| 车辆可选路网 | GraphML，450 个细分节点 | 合成四邻接网格 |
-| 禁飞区 | 无 | 9 个矩形 |
-
-[数据入口](mcs/data.py) 按 ID 和时间戳校验采样完整性，读取以米计的 `x_distance,y_distance`，东、北为正。图中经纬度由地图边界线性还原。KAIST 路网按旧原型建成双向图，路段按长度细分到每步最多 120 米。车辆沿细分节点间的直线移动。没有旧金山实测道路文件，因此在那里启用 `--road` 使用合成路网。默认自由移动时，底图仅供定位。
-
-1. 每步 15 秒，默认 120 步。初始位置在地图中心两侧各 12% 范围内抽样，`--jitter 0` 固定中心。无人机在前、车辆在后。动作 0–8 对应停、东、西、北、南、东北、东南、西北、西南。无人机速度上限 18 m/s，车 8 m/s。路网动作选择实际相邻节点，方位冲突时取最近空闲方向。`World.options` 返回候选位置、合法掩码与能耗。非法动作变为等待。
-2. 常规用户 AoI 初始为 1。时隙末用新位置判定采集，成功时用最新已产生数据的真实年龄更新，否则增长 1。默认每步产生新数据。多名合格接收者只记最近一名。混合编队中无人机需有 500 米内的在线车辆中继，单一机型或 `--relay 0` 时直传。负责转发的车辆另得局部奖励，采集总量只记一次。
-3. 默认在已过 30、60、90 步时各发布一个批次，每批 `max(1, 智能体数−1)` 个均匀随机位置。发布后才进入观测，下一时隙即可响应，最低等待 1 步。调度器按预计行程、已等待时间和中继距离做一对一派单，其他成员仍能顺路完成请求。只计首响应。等待时间包含截至终局仍未响应的请求。`--interval 0` 关闭应急。
-4. 每个体初始 359640 J。无人机采用旋翼功耗模型，车按移动与怠速分别计费。个体电量不足时停止服务，其余成员继续。`--charging` 启用五座站，100 米内等待可按 1500 W 补能，充电时不采集。这里的能耗统计是用电总量，不扣除补入的电量。
-5. `--radio range` 使用距离门限。`sinr` 在 28 GHz 路损上加入八子信道同频干扰与 3 Mbps 门限。`scheduled` 再按优先级为每个子信道只挑一个发射源。[公式与 UavNetSim 参考范围](docs/legacy.md) 解释了无线假设。中继目前只判断可达性，未实现完整分组网络。
-
-```bash
-# 真实道路、第二组封路、无人机离散 PD、充电
-./mcs-docker -m mcs eval --road --road-map 2 --pd --charging --count 8 --replay \
-  --policies random greedy MAPPO=release/road/mappo/31/best.npz --out runs/road-check
-# 带权定点与非连续到达，四机四车
-./mcs-docker -m mcs eval --city sf --mode arrival --drones 4 --cars 4 --count 8 \
-  --policies random greedy MAPPO=release/sf/mappo/31/best.npz --out runs/arrival
-# 路网 A* 单独查路，节点不可达时返回空列表
-./mcs-docker -c 'from mcs.data import load_scene,route; m=load_scene(); print(route(m,0,20))'
-```
-
-其余常用选项包括 `--mode mobile|fixed|random|static|arrival`、`--limit N`、`--data-seed`、`--horizon` 和 `--battery`。fixed 冻结 CSV 首帧，static 读取旧地图点，random 按数据种子生成一张静态图，arrival 仅适用于旧金山。只用车或只用无人机时把另一类型的数量设为零。PD 作用于离散位置指令和上一步速度，禁飞区使用整条线段相交检测，目前没有机间避碰或六自由度飞控。
-
-## 4. 学习器与实验口径
-
-[旧版审计](docs/legacy.md) 追踪旧 CPU、CUDA、RLlib 的差异、未完成项和训练缺陷。[历史 README 与论文目录](docs/original-readme.md) 及 [旧镜像定义](docker/Dockerfile.warpdrive) 保留供核对。旧版用 PyCUDA 编译 WarpDrive 核，共享 PyTorch 设备缓冲区，按环境和智能体分配线程。线程 0 串行处理不少全局任务，训练还会逐步同步并回传整批数据。
-
-新入口使用同一个 [JAX 状态转移](mcs/world.py)，`vmap` 跨世界并行，`lax.scan` 推进时间，`jit` 编译采样和更新。训练决策无需逐步回传 CPU。actor 共享 18→16→16→1 的候选打分网络，输入包含服务范围内的年龄、队友距离、应急派单、能耗和位置特征。它依赖全队共享的当前信标与调度信息，不读取未来轨迹。不要将结果解释成通信受限的全分散感知。
-
-| 方法 | 实现与差异 |
-|---|---|
-| IPPO | 共享策略，个体价值仅看本机候选特征。 |
-| MAPPO | 价值网络另外看全队位置、余电、全局年龄和任务进度。与 IPPO 均缓存采样时的 log-prob，整局反向 GAE，3 轮打乱，每轮 4 个小批次，裁剪比率、熵正则、Huber 价值损失与梯度裁剪。 |
-| MA-BPTT | 硬动作和实际采集做前向，反向用 Gumbel 扰动后的 softmax 位移混合、平滑感知和中继边界传梯度。每 8 步截断，重计算时隙降低显存。停止对信标特征反传。路网节点、派单和信道判决的导数是近似，评测统一使用硬规则。 |
-
-技术参考来自 Crazyflow 的 `thu-formation@5265248`（候选策略、离散直通与截断）、`dani-pursuit@fdd08e9`（团队价值与配对预算）、`official-crazymarl@5b18b49`（IPPO）、`official-flycrane@697652a`、`official-flare@73fff02` 和 `raptor@23b7240`（验证选模、原始评测与回放）。本任务直接使用可微近似的感知仿真，没有引入无人机飞行世界模型。细节见 [策略](mcs/policy.py)、[更新](mcs/learn.py) 和 [运行记录](mcs/train.py)。
-
-团队奖励为加权年龄减少量减去 0.025 倍当前加权 AoI、0.12 倍未结请求数和 0.008 倍当步用电 kJ，加上每个响应 1.5 和靠近请求的进展奖励。PPO 再加入 0.6 倍局部服务与中继奖励。MA-BPTT 直接优化团队奖励。选模使用另一套固定业务评分 `−加权 AoI − 0.3 × 含未结的平均等待 + 8 × 响应率 − 0.002 × 总用电 kJ`，这组权重是本分支的实验选择。
-
-## 5. 实测与边界
-
-KAIST 主实验每种算法用种子 31、73、211 各训练 3000 次，每次 128 局 × 120 步，即每次训练 4608 万团队时隙。每 100 次在同一批 128 个验证场景（80317）选最优，含第 0 次。测试用 350471 派生的 256 个场景，所有方法配对相同起点和请求。**真实用户轨迹在训练和测试间共享**。独立的是起点、应急位置与随机动作流。表中每种学习算法取三个种子的等权均值，原始结果见 [JSON](release/report/kaist/summary.json)。
-
-| 策略 | AoI ↓ | 超阈率 ↓ | 人时隙覆盖率 ↑ | 响应率 ↑ | 等待步数 ↓ | 用电 kJ ↓ |
-|---|---:|---:|---:|---:|---:|---:|
-| 随机合法动作 | 30.84 | 65.5% | 9.7% | 41.8% | 41.68 | 1218 |
-| 贪心 | 11.32 | 21.6% | 61.7% | 24.0% | 47.54 | 988 |
-| IPPO | 4.11 | 9.1% | 58.1% | 61.4% | 29.09 | 684 |
-| MAPPO | 3.74 | 9.7% | 59.1% | 94.1% | 10.96 | 1023 |
-| MA-BPTT | 3.94 | 9.5% | 52.0% | 91.9% | 13.28 | 1096 |
-
-![验证集上三个种子的均值和范围，从第 100 次更新开始](release/report/validation.svg)
-
-贪心按当前可达的加权年龄和应急价值选动作，覆盖率高，却频繁重复服务密集区域。`coverage` 是成功更新的人时隙占比。超阈按严格大于计算。新鲜度为 `1 − mean(min(AoI / 阈值, 1)²)`。报告同时给出仅已响应请求的等待、连接率、剩余电量和首个方法作为参照的逐局分差。无请求场景的响应与延迟记为 0。
-
-| 额外实验，种子 31 | MAPPO 的 AoI / 响应率 | MA-BPTT 的 AoI / 响应率 |
-|---|---:|---:|
-| [KAIST 四机四车，直接迁移](release/report/larger/summary.json) | 3.03 / 95.2% | 2.61 / 95.3% |
-| [KAIST 真实路网，重新训练](release/report/road/summary.json) | 4.23 / 74.4% | 10.76 / 42.5% |
-| [旧金山四机四车，直接迁移](release/report/transfer/summary.json) | 21.24 / 49.2% | 27.07 / 79.3% |
-| [旧金山四机四车，重新训练](release/report/sf/summary.json) | 16.99 / 78.7% | 20.80 / 76.3% |
-
-- [路网微调](release/report/hybrid/summary.json) 从 MAPPO 出发再做 1500 次 MA-BPTT 更新，验证集最优仍是第 0 次。部署该路网任务优先采用 MAPPO。
-- [直接切换同频干扰](release/report/sinr/summary.json) 时 MAPPO 的响应率仅 2.8%。[干扰专项重训](release/report/sinr-fit/summary.json) 后 AoI 22.86、响应率 91.6%。[增加集中信道调度并重训](release/report/scheduled-fit/summary.json) 后 AoI 9.37、响应率 85.0%。改善数据新鲜度与优先响应求助之间存在取舍。
-- [静态 187 点](release/report/static/summary.json)、[全部训练计划](scripts/train_suite.sh) 和 [验证脚本](mcs/verify.py) 随仓库提供。总共 16 个训练运行、618,240,000 个团队时隙。KAIST、路网、旧金山与微调在 RTX PRO 5000 72GB 上完成，通信专项在 RTX 4070 Ti SUPER 上完成。服务器复用了已有且 JAX、NumPy、Optax 版本一致的容器。各组的编译、训练、验证时间分别记录，包含共享设备负载，不能直接用来比较不同 GPU。浮点归约与并行度可使重训权重、临界动作和耗时变化。
-
-## 6. 相关复现
-
-[BIT-MCS 公开仓库清单](docs/bit-mcs.md) 固定了核查时的上游提交、入口、数据和许可信息。各项复现独立维护，查看相应分支的 `docs/reproduce.md` 获取该任务的训练、评测和对照结果。原始 WarpDrive 文件仍留在本分支供审计，旧镜像与旧 checkpoint 未在新运行时验证，不应混用旧安装命令或把新分数当作旧论文的直接复测。
-
-</details>
+GPU 编号按本机设备选择。仅用 CPU 时移除 `BACKEND=gpu`。如何再次从[上游固定提交](https://github.com/BIT-MCS/DRL-MTVCS/tree/780e0b41d3fff54c8fa5ea0335979b3f1ec1f225)提取数据、原实现低电量丢失数据的修复、断点训练与其余差异均见[首轮说明](docs/reproduce.md)。保留 [MIT 授权](mtvcs/LICENSE.upstream)。城市场景、路网与 MABPTT 等共用功能见 [jax 主线](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
