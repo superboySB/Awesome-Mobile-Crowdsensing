@@ -35,6 +35,7 @@ class Config:
     pd: bool = False
     jitter: float = 0.12
     data_seed: int = 0
+    legacy_grid: bool = False
 
     @property
     def agents(self):
@@ -45,6 +46,8 @@ class Config:
         return 10 if self.city == "kaist" else 30
 
     def __post_init__(self):
+        if self.legacy_grid and self.city != "sf":
+            raise ValueError("Only SF has a legacy grid")
         if self.staging not in ("central", "area", "connected", "coverage"):
             raise ValueError("Unknown staging policy")
         if self.dispatch not in ("nearest", "relay"):
@@ -127,7 +130,15 @@ class World:
     def __init__(self, config=Config(), scene=None):
         c = self.c = config
         if scene is None:
-            scene = load_scene(c.city, c.mode, c.horizon, c.limit, c.data_seed, road_map=c.road_map)
+            scene = load_scene(
+                c.city,
+                c.mode,
+                c.horizon,
+                c.limit,
+                c.data_seed,
+                road_map=c.road_map,
+                legacy_grid=c.legacy_grid,
+            )
         self.map = jax.tree.map(j.asarray, scene)
         self.n = scene.xy.shape[1]
         self.air = j.arange(c.agents) < c.drones
@@ -136,7 +147,10 @@ class World:
             j.where(self.air, 200.0, 200.0) if c.city == "kaist" else j.where(self.air, 500.0, 250.0)
         )
         self.when = (
-            j.repeat(j.arange(c.interval, c.horizon, c.interval, dtype=j.int32), max(1, c.agents - 1))
+            j.repeat(
+                j.arange(c.interval, c.horizon, c.interval, dtype=j.int32),
+                max(1, c.agents - 1),
+            )
             if c.interval
             else j.zeros(0, j.int32)
         )
@@ -148,7 +162,8 @@ class World:
             centers = scene.nodes[np.linalg.norm(scene.nodes[None] - centers[:, None], axis=-1).argmin(1)]
         self.stations = j.asarray(centers, j.float32) if c.charging else j.zeros((0, 2))
         # A shortest-path table for the KAIST action features. Keep the
-        # static graph outside the scan. SF uses its Manhattan grid directly.
+        # static graph outside the scan. Large SF graphs use sparse neighbors
+        # and physical progress, without allocating a dense all-pairs table.
         self.road_steps = None
         self.start_nodes = None
         if c.road and c.city == "kaist" and c.cars and (self.e or c.staging != "central"):
@@ -341,4 +356,11 @@ class World:
             before = distance(s.pos[:, None] - s.events).min(0)
             progress = (before - dist[:, self.n :].min(0)) / 270.0
             reward += 0.25 * (progress * pending).sum()
-        return nxt, reward, local, stats, links, relay & links[:d].any(-1, keepdims=True)
+        return (
+            nxt,
+            reward,
+            local,
+            stats,
+            links,
+            relay & links[:d].any(-1, keepdims=True),
+        )
