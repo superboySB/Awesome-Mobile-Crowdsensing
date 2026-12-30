@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>t-LocPred · Stockholm 首站预测</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{max-width:1200px;margin:18px auto;padding:0 20px;background:#f3f7fb;color:#182f49;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small{color:#516b83;font-size:13px}
+header small{color:#255a90;font-weight:650;letter-spacing:1.2px}
+h1{font-size:26px;margin:4px 0}
+h2{font-size:18px;margin:0}
+header .label{text-align:right}
+#date{display:block;font-size:21px;color:#18578d;font-weight:650}
+button{background:white;color:#182f49;cursor:pointer;font:inherit;padding:5px 13px;border:1px solid #bdccdf;border-radius:7px}
+button:hover{border-color:#195490}
+#play{background:#194f8a;color:white;border-color:#194f8a;min-width:76px}
+nav{margin:13px 0}
+input{flex:1;min-width:100px;accent-color:#194f8a}
+output{min-width:67px;text-align:right}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+article,section{background:white;padding:12px 14px;border-radius:12px;border:1px solid #dbe5ee}
+article svg{display:block;width:100%;margin:10px 0 0;border-radius:6px;border:1px solid #ccdae6;background:#f3f7fb}
+.street{opacity:.74}
+.plain .street,.nocount .count{display:none}
+.legend{margin:11px 0;font-size:14px}
+.blue{color:#164988}.red{color:#ad451e}.cool{color:#00665a}
+#trend{display:block;width:100%;margin:4px 0 8px}
+#metrics{font-size:14px}
+footer{margin:9px 0}
+@media(max-width:900px){main{grid-template-columns:1fr}header .label{text-align:left}#trend{min-width:550px}.scroll{overflow:auto}nav{gap:6px}body{padding:0 12px}}
+</style>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">__MAP__</svg>
+<header>
+ <div><small>t-LOCPRED　/　STOCKHOLM　·　GOWALLA</small><h1>下一活跃日的第一站在哪里？</h1></div>
+ <div class="label"><span id="date"></span><span id="queries"></span></div>
+</header>
+<nav>
+ <button id="play">播放</button>
+ <button id="back" aria-label="上一期">−</button>
+ <input type="range" id="time" aria-label="时间" min="0" value="0" step="1">
+ <button id="next" aria-label="下一期">+</button>
+ <output id="step"></output>
+ <button id="counts" aria-pressed="true">隐藏数字</button>
+ <button id="base" aria-pressed="true">隐藏底图</button>
+</nav>
+<main>
+ <article><div class="row"><h2>实际首站</h2><small>8 × 8 分区次数</small></div>
+  <svg id="observed" viewBox="0 0 320 320"></svg></article>
+ <article><div class="row"><h2>模型首选区域</h2><small id="area"></small></div>
+  <svg id="predicted" viewBox="0 0 320 320"></svg></article>
+ <article><div class="row"><h2>首选次数偏差</h2><small>预测减实测</small></div>
+  <svg id="error" viewBox="0 0 320 320"></svg></article>
+</main>
+<div class="row legend">
+ <div class="row"><span class="blue">■ 首站次数</span><span class="red">■ 预测过高</span><span class="cool">■ 预测不足</span></div>
+ <small>北向上　·　__CREDIT__</small>
+</div>
+<section>
+ <div class="row">
+  <h2>具体地点 · 平均倒数排名</h2>
+  <div class="row"><span class="blue" id="mrr"></span><span class="red" id="baseline"></span></div>
+ </div>
+ <div class="scroll"><svg viewBox="0 0 1100 105" id="trend" aria-label="地点平均倒数排名随日期变化"></svg></div>
+ <div class="row" id="metrics"><span id="hits"></span><small>区域命中按 64 × 64 栅格计算，地点排名按候选地点计算</small></div>
+</section>
+<footer><small>已知查询日期与小时。按当地日期汇总，末两天合并。颜色按对数缩放，零次留空。所有帧共用相同色阶。</small></footer>
+<script>
+const data=__TRACE__;
+const el=id=>document.getElementById(id), slider=el('time'), frames=data.frames;
+const max=Math.max(...frames.flatMap(f=>f.observed.flat().concat(f.predicted.flat())));
+const largestError=Math.max(...frames.flatMap(f=>f.observed.flat().map((n,k)=>Math.abs(n-f.predicted.flat()[k]))));
+slider.max=frames.length-1;
+let clock;
+function heat(f,id){
+  const error=id==='error';
+  const svg=['<use class="street" href="#stockholm"/>'];
+  for(let y=0;y<8;y++) for(let x=0;x<8;x++){
+    const v=error?f.predicted[y][x]-f.observed[y][x]:f[id][y][x];
+    const tone=error?(v>0?'#c3531b':'#00685d'):'#154787';
+    const opacity=.94*Math.pow(Math.log1p(Math.abs(v))/Math.log1p(error?largestError:max),1.55);
+    const light=opacity>.5, ink=light?'white':'#102f4a',halo=light?'#143351':'white';
+    const note=v>0&&error?'+'+v:v;
+    svg.push('<rect x="'+40*x+'" y="'+40*y+'" width="40" height="40" stroke="#183d63" stroke-width=".55" stroke-opacity=".40" fill="'+tone+'" fill-opacity="'+opacity+'"/>');
+    if(v)svg.push('<text class="count" x="'+(40*x+20)+'" y="'+(40*y+24)+'" text-anchor="middle" fill="'+ink+'" font-size="12" font-weight="650" paint-order="stroke" stroke="'+halo+'" stroke-width="2.2">'+note+'</text>');
+  }
+  el(id).innerHTML=svg.join('');
+}
+function chart(t){
+  const X=i=>54+1026*i/(frames.length-1), Y=m=>123-285*m;
+  const svg=[];
+  for(const v of [.15,.25,.35]){
+    svg.push('<path d="M46 '+Y(v)+'H1085" stroke="#d6e2ee"/><text x="3" y="'+(Y(v)+4)+'" fill="#536b80" font-size="12">'+v+'</text>');
+  }
+  for(const i of [0,4,9,14,19,21]){
+    svg.push('<text x="'+X(i)+'" y="103" font-size="12" fill="#536b80" text-anchor="middle">'+(i===21?'22–23':(i===0?'10 月 1 日':i+1))+'</text>');
+  }
+  svg.push('<path d="M'+X(t)+' 1V88" stroke="#45627c" stroke-dasharray="3 3"/>');
+  for(const [key,color] of [['model','#164988'],['frequency','#b45120']]){
+    const values=frames.map(f=>f[key].reciprocal/f.n);
+    const points=values.map((v,i)=>X(i)+','+Y(v)).join(' ');
+    svg.push('<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.5"/>');
+    svg.push('<circle r="5" cx="'+X(t)+'" cy="'+Y(values[t])+'" fill="'+color+'" stroke="white" stroke-width="1.8"/>');
+  }
+  el('trend').innerHTML=svg.join('');
+}
+function show(){
+  const t=+slider.value,f=frames[t];
+  el('step').textContent=(t+1)+' / '+frames.length;
+  el('date').textContent=f.begin+(f.end===f.begin?'':' — '+f.end);
+  el('queries').textContent=f.n+' 次查询　·　斯德哥尔摩时间';
+  for(const id of ['observed','predicted','error'])heat(f,id);
+  const pct=n=>(n/f.n*100).toFixed(1)+'%';
+  el('area').textContent='首选命中 '+pct(f.area_first);
+  el('mrr').textContent='■ 日历记忆模型　'+(f.model.reciprocal/f.n).toFixed(4);
+  el('baseline').textContent='■ 历史频次　'+(f.frequency.reciprocal/f.n).toFixed(4);
+  el('hits').textContent='地点首选 '+pct(f.model.first)+'　前五 '+pct(f.model.five)+'　候选覆盖 '+pct(f.model.covered);
+  chart(t);
+}
+function stop(){clearInterval(clock);clock=null;el('play').textContent='播放'}
+el('play').onclick=()=>{
+  if(clock)return stop();
+  if(+slider.value===frames.length-1){slider.value=0;show()}
+  el('play').textContent='暂停';
+  clock=setInterval(()=>{slider.stepUp();show();if(+slider.value===frames.length-1)stop()},800);
+};
+for(const [id,style,label] of [['base','plain','底图'],['counts','nocount','数字']]){
+  el(id).onclick=()=>{
+    const hidden=document.body.classList.toggle(style);
+    el(id).textContent=(hidden?'显示':'隐藏')+label;
+    el(id).setAttribute('aria-pressed',String(!hidden));
+  };
+}
+el('next').onclick=()=>{stop();slider.stepUp();show()};
+el('back').onclick=()=>{stop();slider.stepDown();show()};
+slider.oninput=()=>{stop();show()};
+show();
+</script>
+</html>

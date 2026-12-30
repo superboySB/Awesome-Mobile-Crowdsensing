@@ -8,7 +8,9 @@
 
 [交互回放](showcase/replay.html)　·　[逐帧数据](showcase/trace.json)　·　[校验清单](showcase/manifest.json)　·　[原实验与复现细节](docs/reproduce.md)
 
-热图从完整的测试月预测结果按 8 × 8 大区汇总，以保护个人隐私。亮色代表更多首次签到。回放按当地日期推进，展示模型给出的首选区域、实际首站和两者的数量差。下方曲线比较模型与频次基线的地点排名。这里评估需求预测，未将未来位置作为车辆或无人机的可见信息。
+回放按当地日期推进，仅展示 **8 × 8 大区汇总**。左图是首次签到次数，中图是模型将各区列为首选的次数，右图为首选次数减实测次数。蓝色越深表示次数越多，橙色为高估、绿色为低估。颜色以测试月内统一的对数刻度显示，零次留空。可独立切换街道底图与格内数字。曲线比较模型和频次基线的具体地点排名。未来位置未提供给车辆或无人机。
+
+地图北向上，[聚合代码](loc/showcase.py)与[数据预处理](loc/data.py)使用同一组西南角 (17.8136, 59.2238) 和东北角 (18.3186, 59.4822)。街道图仅作地理参考，签到记录来自 2010 年。离线地图来源为 [OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。[底图范围与哈希](mcs/maps/index.json)随仓库提供。
 
 ## 从公开签到重建回放
 

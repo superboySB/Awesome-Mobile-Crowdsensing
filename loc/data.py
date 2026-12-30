@@ -19,20 +19,22 @@ CUTOFF = ("2010-09-01", "2010-10-01")
 N = 1024
 SIDE = 64
 LENGTH = 50
+BOUNDS = ((17.8136, 59.2238), (18.3186, 59.4822))
 
 
 def read(path):
     users = defaultdict(list)
     zone = ZoneInfo("Europe/Stockholm")
+    (west, south), (east, north) = BOUNDS
     with gzip.open(path) as stream:
         for line in stream:
             uid, stamp, la, lo, pid = line.split()
-            if not (59.2238 <= float(la) <= 59.4822 and 17.8136 <= float(lo) <= 18.3186):
+            if not (south <= float(la) <= north and west <= float(lo) <= east):
                 continue
             t = datetime.fromisoformat(stamp.decode()).astimezone(zone)
-            x = int((float(lo) - 17.8136) * 64 / (18.3186 - 17.8136))
-            y = int((59.4822 - float(la)) * 64 / (59.4822 - 59.2238))
-            cell = min(y, 63) * 64 + min(x, 63)
+            x = int((float(lo) - west) * SIDE / (east - west))
+            y = int((north - float(la)) * SIDE / (north - south))
+            cell = min(y, SIDE - 1) * SIDE + min(x, SIDE - 1)
             users[uid].append((t.date().isoformat(), t.hour, t.minute, int(pid), cell))
     return users
 
