@@ -129,3 +129,29 @@ BACKEND=gpu ./mcs-docker -m gcrl train purdue runs/continued --resume
 **主要收益来自规划。** 三个校园的完整方法在所有配对起点都优于单步贪心，三个留出片段上均落后于不使用网络的束搜索。去掉运动预测、保留值网络的 `static` 分别达到 2.861、2.383、5.565。NCSU 上初始网络也优于训练后模型。第一个测试起点上，训练后的预测 RMSE 在三个校园分别为 2.36、23.46、65.18，静止预测分别为 1.60、22.39、18.87。训练轨迹短，位移分布随时间变化，运动模型有明显的泛化问题。这些结果支持有限深规划的实用性，尚不足以证明双图模型稳定优于同预算启发式。表格保留所有原始评测，未按测试结果重新选择策略。
 
 上游 MIT 授权与署名见 [gcrl/LICENSE.upstream](../gcrl/LICENSE.upstream)。原始数据由上游提供，本分支保存校验值、训练产物和匿名网格回放。
+
+## 额外对照：NCSU 的训练预算增加到 3,072 轮
+
+在主实验的三城比较之外，单独用训练种子 31 从头跑了 3,072 轮。训练场景和学习器参数不变，新增 884,736 个团队转移和 98,304 次梯度更新。四次门控训练总计 1,548,288 个转移。此处同时改变训练时长和随机种子，差异不能归因于时长本身。两种方法复用主实验末段 24 个时隙的同样 64 组起点。逐项查看[验证曲线](../experiments/gcrl/gated/ncsu-long/validation.csv)、[重选规划参数的测试](../experiments/gcrl/gated/ncsu-long/summary.json)和[固定规划器的配对差值](../experiments/gcrl/gated/ncsu-long/fixed.json)。
+
+```bash
+# 先执行本文开头的镜像构建和 ./fetch-traces
+BACKEND=gpu GPU=0 ./mcs-docker -m gcrl train ncsu runs/ncsu-long \
+  --seed 31 --cycles 3072 --robust-motion 0.035
+./mcs-docker -m gcrl tune runs/ncsu-long
+./mcs-docker -m gcrl report runs/ncsu-long runs/ncsu-long-report
+./mcs-docker -m gcrl.budget experiments/gcrl/gated/ncsu runs/ncsu-long runs/fixed.json
+./mcs-docker -m pytest -q -p no:cacheprovider tests_jax/test_gcrl_budget.py
+```
+
+**延长训练没有缩小与无网络搜索的差距。** 两次独立选择了相同的规划设置，搜索深度 5、宽度 16、排序系数 0.4。长训的训练器在第 656 轮取得最佳验证 AoI 5.537，第 3,072 轮为 5.634。使用第 656 轮的权重重新搜索 30 组规划参数，最低验证值为 5.465。使用旧版参数复跑固定预算对照，与再次选择后的结果逐局相同。
+
+|设置|训练种子|各起点平均 AoI ↓|相对无网络搜索|
+|---|---:|---:|---:|
+|同预算无网络搜索|—|5.3785|—|
+|768 轮|1|5.4063|+0.0278|
+|3,072 轮|31|5.4121|+0.0335 ± 0.0247|
+
+长训与 768 轮相比的配对均值差为 +0.0058 步，配对标准误 0.0283，在 30 个起点更好、34 个起点更差。与无网络搜索相比的 64 个起点中 27 胜、37 负。误差仅度量起点间差异，只有一条用户轨迹，不能据此断言训练时长造成退化。首页继续使用三城相同预算的比较。
+
+补充消融中，保持用户位置不动、仅使用价值网络的 `static` 为 5.3755，比无网络搜索低约 0.003。这个小差值只来自同一测试段的事后对照，未据此重新选择策略。

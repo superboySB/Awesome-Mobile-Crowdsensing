@@ -1,0 +1,26 @@
+{
+  "world": {
+    "campus": "ncsu",
+    "drones": 2,
+    "mcl": 117
+  },
+  "training": {
+    "seed": 31,
+    "cycles": 3072,
+    "warmup": 4,
+    "batch": 4,
+    "replay": 48,
+    "updates": 32,
+    "samples": 64,
+    "every": 16,
+    "target": 8,
+    "validation": 16,
+    "lr": 0.001,
+    "depth": 2,
+    "width": 5,
+    "rank_bonus": 0.2,
+    "robust_motion": 0.035
+  },
+  "sha256": "16a94196f8439b4d6a947d181528c16174e07e0a425a78c5633339c8d147ad01",
+  "validation_seed": 80317
+}
