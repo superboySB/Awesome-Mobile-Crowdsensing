@@ -3,7 +3,7 @@
 import jax
 import jax.numpy as j
 
-from .world import DT, distance
+from .world import DT, distance, pd_motion
 
 WIDTH = 18
 
@@ -26,6 +26,40 @@ def apply(net, x):
     return (x @ net[-1][0] + net[-1][1])[..., 0]
 
 
+def control_mask(w, s, options):
+    """Use only real motion primitives to return low-energy UAVs to a pad.
+
+    Evaluate two PD commands because the first step may overshoot a 100 m
+    charging disc. The second action is lookahead only and is replanned after
+    observing the next state. The hard environment mask remains authoritative.
+    Cars reserve enough energy to stay on as relays, even on isolated roads.
+    """
+    end, valid, cost = options
+    if not w.c.reserve:
+        return valid
+    d = w.c.drones
+    remaining = w.c.horizon - s.t
+    first = end[:d]
+    dist = w.station_distance(first)
+    delta = first - s.pos[:d, None]
+    second = first[:, :, None] + pd_motion(w.steps[:d, None], delta[:, :, None] / DT)
+    inside = ((second >= 0) & (second <= w.map.extent)).all(-1)
+    closest = j.where(inside, w.station_distance(second), j.inf).min(-1)
+    # Prefer reaching a pad in one step, then two, then making progress.
+    eta = j.where(dist <= 100, 0.0, j.where(closest <= 100, 1.0, 2.0 + closest / 200))
+    rank = j.where(valid[:d], eta + 0.0001 * dist, j.inf)
+    docked = dist[:, 0] <= 100
+    choice = j.where(docked, 0, rank.argmin(1))
+    trigger = (dist[:, 0] / 180 + 6) * 2700
+    refill = j.minimum(w.c.battery * 0.8, remaining * 2700)
+    low = s.energy[:d] < j.minimum(remaining * 2700, j.where(docked, refill, trigger))
+    air = j.where(low[:, None], j.arange(9) == choice[:, None], valid[:d])
+    # Restrict expensive ground motion only if idling would exhaust the pack.
+    keep = (s.energy[d:, None] - cost[d:]) >= (remaining - 1) * DT * 17.49
+    car = valid[d:] & keep.at[:, 0].set(True)
+    return j.concatenate((air, car))
+
+
 def dispatch(w, s):
     """Oldest calls get first pick. Reserve a ground response for distant calls."""
     d = w.c.drones
@@ -39,14 +73,51 @@ def dispatch(w, s):
     # Oldest first, break ties by estimated travel time. One job per vehicle.
     cost = j.where(free[:, None] & active, eta - s.wait[None] * 2.0, j.inf)
 
+    return match(cost)
+
+
+def match(cost):
+    """Greedy bipartite matching. Infinite costs mark unavailable pairs."""
+
     def allocate(_, carry):
         cost, chosen = carry
         pick = j.argmin(cost)
-        row, col = pick // w.e, pick % w.e
+        row, col = pick // cost.shape[1], pick % cost.shape[1]
         chosen = chosen.at[row, col].set(chosen[row, col] | j.isfinite(cost[row, col]))
         return cost.at[row].set(j.inf).at[:, col].set(j.inf), chosen
 
-    return jax.lax.fori_loop(0, min(w.e, w.c.agents), allocate, (cost, j.zeros_like(cost, dtype=bool)))[1]
+    return jax.lax.fori_loop(0, min(cost.shape), allocate, (cost, j.zeros_like(cost, dtype=bool)))[1]
+
+
+def relay_dispatch(w, s):
+    """Assign an air responder and a vehicle in a reachable road component.
+
+    A ground vehicle may support several UAVs without moving. For distant
+    calls, reserve one reachable car and route it toward the closest point
+    in its *own* component. Calls are scored only once released.
+    """
+    d, c = w.c.drones, w.c
+    pending = w.pending(s) > 0
+    free = s.energy > 0
+    dist = distance(s.pos[:, None] - s.events)
+    node_dist = distance(w.map.nodes[:, None] - s.events)
+    reachable = j.isfinite(w.road_steps[s.node])
+    local = j.where(reachable[:, :, None], node_dist[None], j.inf).argmin(1)
+    closest = node_dist[local, j.arange(w.e)]
+    possible = (closest <= c.relay + w.radius[0]) & free[d:, None] & pending
+    hops = w.road_steps[s.node[:, None], local]
+    # Approximate time to the overlapping relay and sensing discs. Use hop
+    # count to break ties between nearby vehicles separated by a detour.
+    travel = j.maximum(0.0, (dist[d:] - c.relay) / (DT * w.speed[d:, None]))
+    support = j.where(possible, travel + 0.08 * hops, j.inf)
+    eta = dist[:d] / (DT * w.speed[:d, None])
+    air_cost = j.maximum(eta, support.min(0)) - 2 * s.wait
+    air = match(j.where(free[:d, None], air_cost, j.inf))
+    # Approach the chosen point also for ground collection. Reserve a relay
+    # first where no car currently covers the incident.
+    priority = (dist[d:].min(0) > c.relay) * 10 + air.any(0) * 2
+    car = match(support + 0.1 * hops - priority - 2 * s.wait)
+    return j.concatenate((air, car)), local
 
 
 def observe(w, s, options):
@@ -69,18 +140,22 @@ def observe(w, s, options):
         active = w.pending(s)
         ed = distance(end[:, :, None] - s.events)
         # Prefer calls locally reachable sooner than by other vehicles.
-        own = dispatch(w, s)
+        if c.dispatch == "relay":
+            own, local = relay_dispatch(w, s)
+        else:
+            own = dispatch(w, s)
         priority = active * (1 + j.minimum(s.wait / 15, 2))
         rescue = ((ed <= r) * priority).sum(-1)
         progress = (ed[:, :1] - ed) / (DT * w.speed[:, None, None])
         if w.road_steps is not None:
             # Credit taking the next graph edge even if it initially points away
             # from the call. Fall back to physical distance near the goal.
-            target_node = distance(m.nodes[:, None] - s.events).argmin(0)
+            if c.dispatch == "relay":
+                target_node = local[:, None]
+            else:
+                target_node = distance(m.nodes[:, None] - s.events).argmin(0)
             hops = w.road_steps[m.neighbors[s.node, :, None], target_node]
-            routed = j.where(
-                j.isfinite(hops) & (hops[:, :1] > 1), hops[:, :1] - hops, progress[c.drones :]
-            )
+            routed = j.where(j.isfinite(hops) & (hops[:, :1] > 1), hops[:, :1] - hops, progress[c.drones :])
             progress = j.concatenate((progress[: c.drones], routed))
         approach = (progress * own[:, None]).sum(-1)
         urgency = (priority * own[:, None] / (1 + (ed / 500) ** 2)).sum(-1)
