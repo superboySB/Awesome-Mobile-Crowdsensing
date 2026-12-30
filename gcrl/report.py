@@ -61,7 +61,7 @@ def restore(path):
     config = json.loads((path / "config.json").read_text())
     w = World(Scenario(**config["world"]))
     cfg = learn.Training(**config["training"])
-    initial = model.init(jax.random.key(cfg.seed))
+    initial = model.init(jax.random.key(cfg.seed), gated=bool(cfg.robust_motion))
     if config["sha256"] != w.site.checksum or json.loads((path / "timing.json").read_text())[
         "best_sha256"
     ] != digest(path / "best.npz"):

@@ -4,7 +4,7 @@ import jax
 import jax.numpy as j
 
 
-def init(key, hidden=32):
+def init(key, hidden=32, gated=False):
     def graph(key, out):
         keys = iter(jax.random.split(key, 10))
 
@@ -26,7 +26,7 @@ def init(key, hidden=32):
         }
 
     a, b = jax.random.split(key)
-    return {"value": graph(a, 1), "motion": graph(b, 2)}
+    return {"value": graph(a, 1), "motion": graph(b, 3 if gated else 2)}
 
 
 def mlp(x, params):
@@ -62,4 +62,11 @@ def motion(w, p, s):
     x = graph(w, p, s)
     # Predict a displacement. The limited view has no access to future headings.
     flow = mlp(x[w.c.drones :], p["readout"])
+    if flow.shape[-1] == 3:
+        # Damp displacement recursively when recent observed motion is small.
+        # A soft floor allows a previously static participant to start moving.
+        speed = j.linalg.norm(s.velocity, axis=-1, keepdims=True) / w.site.stride
+        limit = 0.025 + 0.5 * j.minimum(speed, 1.0)
+        gain = jax.nn.sigmoid(flow[:, 2:])
+        flow = limit * gain * j.tanh(flow[:, :2])
     return j.clip(s.people + w.site.stride * flow, 0, w.extent)

@@ -1,0 +1,26 @@
+{
+  "world": {
+    "campus": "kaist",
+    "drones": 2,
+    "mcl": 117
+  },
+  "training": {
+    "seed": 1,
+    "cycles": 768,
+    "warmup": 4,
+    "batch": 4,
+    "replay": 48,
+    "updates": 32,
+    "samples": 64,
+    "every": 16,
+    "target": 8,
+    "validation": 16,
+    "lr": 0.001,
+    "depth": 2,
+    "width": 5,
+    "rank_bonus": 0.2,
+    "robust_motion": 0.035
+  },
+  "sha256": "29426921ff87f0ec2134e254e3f5be9ef7061729addd53fa968069af26f1b986",
+  "validation_seed": 80317
+}

@@ -26,6 +26,7 @@ class Training:
     depth: int = 2
     width: int = 5
     rank_bonus: float = 0.2
+    robust_motion: float = 0.0
 
     def __post_init__(self):
         if (
@@ -44,22 +45,29 @@ class Training:
             )
             <= 0
             or not 0 <= self.warmup < self.cycles
+            or self.robust_motion < 0
         ):
             raise ValueError("Invalid training configuration")
 
 
-def loss(w, p, target, transition):
+def loss(w, p, target, transition, robust_motion=0.0):
     s, nxt, reward, done = transition
     estimate = model.value(w, p["value"], s)
     bootstrap = model.value(w, target, nxt)
     td = reward + GAMMA * j.where(done, 0.0, bootstrap) - estimate
     prediction = model.motion(w, p["motion"], s)
     error = (prediction - nxt.people) / w.site.stride
-    return j.square(td), j.square(error).mean() * 100
+    if robust_motion:
+        # More than half of observed displacements are zero. Penalize small
+        # errors quadratically but cap the gradient from isolated long jumps.
+        regression = 2 * optax.huber_loss(error, delta=robust_motion)
+    else:
+        regression = j.square(error)
+    return j.square(td), regression.mean() * 100
 
 
 def build(w, cfg, xy):
-    p = model.init(jax.random.key(cfg.seed))
+    p = model.init(jax.random.key(cfg.seed), gated=bool(cfg.robust_motion))
     opt = optax.chain(optax.clip_by_global_norm(2.0), optax.adam(cfg.lr))
     h = len(xy) - 1
     size = cfg.batch * h
@@ -70,7 +78,7 @@ def build(w, cfg, xy):
     )
 
     def objective(params, target, transitions):
-        td, flow = jax.vmap(lambda data: loss(w, params, target, data))(transitions)
+        td, flow = jax.vmap(lambda data: loss(w, params, target, data, cfg.robust_motion))(transitions)
         return td.mean() + flow.mean(), (td.mean(), flow.mean())
 
     def collect(p, key, epsilon):

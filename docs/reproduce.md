@@ -1,5 +1,43 @@
 # 复现 GCRL-min(AoI) 的三校园无人机采集实验
 
+[任务首页](../README.md) · [实测离线回放](../showcase/replay.html) · [逐步记录](../showcase/trace.json)
+
+## 门控运动预测和三倍训练预算
+
+每张地图训练 768 轮、每轮 4 局 × 72 个训练时隙，每城共 221,184 个真实转移、24,576 次梯度更新。三张图共 663,552 个团队时隙。训练在 RTX PRO 5000 上完成，规划器选择和报告在 CPU 上完成。Docker 版本与下方原版相同。在仓库根目录使用以下命令。
+
+```bash
+./mcs-docker build
+./fetch-traces
+BACKEND=gpu ./mcs-docker build
+for city in ncsu kaist purdue; do
+  BACKEND=gpu GPU=0 ./mcs-docker -m gcrl train "$city" "runs/$city" \
+    --cycles 768 --robust-motion 0.035
+  ./mcs-docker -m gcrl tune "runs/$city"
+  ./mcs-docker -m gcrl report "runs/$city" "runs/$city-report"
+done
+./replay-task
+./mcs-docker -m mcs.verify --infer
+```
+
+直接复测某城用 `./mcs-docker -m gcrl report experiments/gcrl/gated/ncsu runs/check`。同一个地点的权重、训练和验证配置、30 种规划预算、逐起点评测、完整场景的时序记录保存在 `experiments/gcrl/gated/地点/`。热启动只接受同一结构和相同配置。
+
+三城训练段中，至少半数相邻样本的用户位置不变。旧版移动网络对位移平方误差取平均，少数大跳变会主导梯度。新版以单步轴向距离归一化，改用 2 倍 Huber 损失，转折点 0.035。两维位移预测经 tanh 后再乘以第三个读出的 sigmoid 门，以及 `0.025 + 0.5 × min(1, 上一步速度幅值 / 轴向步长)`。静止用户也可重新移动。前向搜索只用已观测的速度和候选轨迹中前一步的预测，不读取未来位置。保留原来的值网络和 TD 目标。
+
+|校园|选中轮次|贪心|原版 GCRL|门控版 GCRL|同预算无网络搜索|门控版减贪心 ± 配对标准误|
+|---|---:|---:|---:|---:|---:|---:|
+|[NCSU](../experiments/gcrl/gated/ncsu/summary.json)|256|9.683|5.806|5.406|5.379|−4.276 ± 0.105|
+|[KAIST](../experiments/gcrl/gated/kaist/summary.json)|192|3.123|2.439|2.424|2.422|−0.699 ± 0.026|
+|[Purdue](../experiments/gcrl/gated/purdue/summary.json)|272|3.868|2.889|2.843|2.827|−1.025 ± 0.161|
+
+测试片段为各自单条轨迹的末 24 步，64 组配对起点。三城平均年龄均有下降，但无网络搜索在同等预算下仍稍好。首个测试起点的位移预测 RMSE 由旧版 65.18、23.46、2.36 分别降至 20.50、22.49、1.67。保持当前位置的预测为 18.87、22.39、1.60。门控抑制了异常位移，真实运动的外推仍不如静止假设。搜索超参也重新选择，不能把时均年龄的差异都归给门控或长训。
+
+[主回放](../showcase/replay.html)只展示 NCSU 的测试时隙 97–120，取种子 230815 的第 0 组起点。使用同一已训练模型逐帧推理，不使用训练段作视觉展示。第 0 帧重置，接着 24 帧记录飞机位置、实际覆盖、预测位置、匿名用户年龄和联合动作编号。用户按当步位置重排，同一帧中的观测与预测一一对应。实心点颜色表示是否收到更新，空心圆是上一步作出的运动预测，大圆是接收范围。曲线按步末统计，不计重置帧。本局 GCRL 时均年龄 5.317，验证器同时核对 [episodes.csv](../experiments/gcrl/gated/ncsu/episodes.csv) 的 `test,gcrl,0` 行。原始 120 步回放可通过各城的 `report` 命令另行生成。
+
+下文保留旧版 256 轮的重建过程和全部对照。两个版本重复使用相同的时间切分。修订来自早期诊断，测试段并非从未分析过的新数据。
+
+## 原始重建与对照
+
 目标是用有限电量及时采集移动用户的积压数据。这个分支按 [BIT-MCS 发布代码 c44258f](https://github.com/BIT-MCS/GCRL-min-AoI/tree/c44258f78d94bd73e0539745d4ff4f3d8ee55b75) 重建了仿真、双图学习、规划、训练与配对评测。所有模型从头训练。下文报告本实现测量值，与 [Dai 等的 INFOCOM 2022 论文](https://ieeexplore.ieee.org/document/9796732/) 采用不同的数据切分和搜索预算。
 
 ## 从空目录开始
