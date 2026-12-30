@@ -196,5 +196,9 @@
     "width": 1280,
     "height": 900
   },
-  "chromium": "156.0.8078.159"
+  "chromium": "156.0.8078.159",
+  "gif_sha256": "026968e5221f7defef798203a88ec3552b8a36c19efe9ac2d73b64ebb29f2f22",
+  "gif_frames": 80,
+  "gif_delay_ms": 150,
+  "gif_last_tick": 431
 }
