@@ -1,0 +1,20 @@
+{
+  "command": "train",
+  "city": "NCSU",
+  "out": "runs/NCSU-steer",
+  "batch": 16,
+  "updates": 8000,
+  "every": 50,
+  "epochs": 2,
+  "minibatches": 4,
+  "validation": 32,
+  "seed": 99,
+  "variation": 1.0,
+  "flight_scale": 0.37,
+  "preflight_cost": 0.75,
+  "steer_loss": 0.08,
+  "lr": 0.00035,
+  "model": null,
+  "local_check": false,
+  "episodes": 128
+}

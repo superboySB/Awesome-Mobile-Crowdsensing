@@ -26,11 +26,15 @@ def rows(root):
     return config, trials
 
 
-def compare(base, guard):
+def compare(base, guard, compare_scales=False):
     c0, baseline = rows(base)
     c1, guarded = rows(guard)
-    if any(c0[k] != c1[k] for k in ("city", "episodes", "seed", "flight_scale")):
-        raise ValueError("Both runs must use the same map, episodes, seed, and flight scale")
+    if any(c0[k] != c1[k] for k in ("city", "episodes", "seed")):
+        raise ValueError("Both runs must use the same map, episodes and seed")
+    if c0["flight_scale"] != c1["flight_scale"] and not compare_scales:
+        raise ValueError(
+            "Different flight scales. Use --compare-scales for a joint policy and scale contrast."
+        )
     out = {
         "city": c0["city"],
         "episodes": c0["episodes"],
@@ -44,6 +48,9 @@ def compare(base, guard):
         "local_original": (baseline["preflight"], baseline["local"]),
         "local_checked": (guarded["preflight"], guarded["local"]),
     }
+    if compare_scales:
+        out["flight_scales"] = [c0["flight_scale"], c1["flight_scale"]]
+        cases["deployment"] = (baseline["local"], guarded["local"])
     for label, (before, after) in cases.items():
         out[label] = {}
         for k in before:
@@ -62,5 +69,6 @@ if __name__ == "__main__":
     p.add_argument("original", type=Path)
     p.add_argument("checked", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument("--compare-scales", action="store_true")
     a = p.parse_args()
-    write_json(a.out, compare(a.original, a.checked))
+    write_json(a.out, compare(a.original, a.checked, a.compare_scales))

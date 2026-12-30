@@ -1,0 +1,231 @@
+{
+  "city": "NCSU",
+  "episodes": 128,
+  "seed": 619901,
+  "original": "161f1cf0603040449543701fe9e0a3596965e156b5bfc3487e8d8889bf5203f1",
+  "checked": "89c538e708ea1ee70247934dfa48c2fc252bd867c275eda84fcebe81b3ec61a8",
+  "flight_scales": [
+    0.55,
+    0.37
+  ],
+  "training_nominal": {
+    "dcr": {
+      "before": 0.2936947413254529,
+      "after": 0.2795339780859649,
+      "change": -0.014160763239488006,
+      "paired_se": 0.004802914474048505
+    },
+    "fairness": {
+      "before": 0.3298502010293305,
+      "after": 0.30297020357102156,
+      "change": -0.026879997458308935,
+      "paired_se": 0.005123763241914253
+    },
+    "hit": {
+      "before": 348.7890625,
+      "after": 353.8203125,
+      "change": 5.03125,
+      "paired_se": 4.272519332242952
+    },
+    "rejected": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    }
+  },
+  "training_checked": {
+    "dcr": {
+      "before": 0.3109383616829291,
+      "after": 0.29048133338801563,
+      "change": -0.02045702829491347,
+      "paired_se": 0.0051129612732293914
+    },
+    "fairness": {
+      "before": 0.33623312099371105,
+      "after": 0.30811218288727105,
+      "change": -0.028120938106440008,
+      "paired_se": 0.005156823554106797
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 348.0,
+      "after": 350.1328125,
+      "change": 2.1328125,
+      "paired_se": 4.738036258340907
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    }
+  },
+  "local_original": {
+    "dcr": {
+      "before": 0.3109383616829291,
+      "after": 0.31017516797874123,
+      "change": -0.00076319370418787,
+      "paired_se": 0.0038644151679881737
+    },
+    "fairness": {
+      "before": 0.33623312099371105,
+      "after": 0.34120554907713085,
+      "change": 0.0049724280834198,
+      "paired_se": 0.0039377486860859645
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 348.0,
+      "after": 12.5078125,
+      "change": -335.4921875,
+      "paired_se": 3.436072468327348
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 310.6171875,
+      "change": 310.6171875,
+      "paired_se": 4.291255888789392
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 263.5546875,
+      "change": 263.5546875,
+      "paired_se": 4.149397081027805
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 24.4453125,
+      "change": 24.4453125,
+      "paired_se": 3.6347244090498614
+    }
+  },
+  "local_checked": {
+    "dcr": {
+      "before": 0.29048133338801563,
+      "after": 0.321850081672892,
+      "change": 0.03136874828487635,
+      "paired_se": 0.004870186943323129
+    },
+    "fairness": {
+      "before": 0.30811218288727105,
+      "after": 0.3423660760745406,
+      "change": 0.03425389318726957,
+      "paired_se": 0.004886929503040815
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 350.1328125,
+      "after": 5.4375,
+      "change": -344.6953125,
+      "paired_se": 3.240418921623696
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 290.1875,
+      "change": 290.1875,
+      "paired_se": 4.678777974708158
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 260.6171875,
+      "change": 260.6171875,
+      "paired_se": 4.342229929942328
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 13.828125,
+      "change": 13.828125,
+      "paired_se": 2.673486154882686
+    }
+  },
+  "deployment": {
+    "dcr": {
+      "before": 0.31017516797874123,
+      "after": 0.321850081672892,
+      "change": 0.011674913694150746,
+      "paired_se": 0.004791063466168851
+    },
+    "fairness": {
+      "before": 0.34120554907713085,
+      "after": 0.3423660760745406,
+      "change": 0.001160526997409761,
+      "paired_se": 0.004927022974291406
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 12.5078125,
+      "after": 5.4375,
+      "change": -7.0703125,
+      "paired_se": 0.6088649156024064
+    },
+    "changed": {
+      "before": 310.6171875,
+      "after": 290.1875,
+      "change": -20.4296875,
+      "paired_se": 6.2943571974236265
+    },
+    "turned": {
+      "before": 263.5546875,
+      "after": 260.6171875,
+      "change": -2.9375,
+      "paired_se": 5.839720151415681
+    },
+    "stopped": {
+      "before": 24.4453125,
+      "after": 13.828125,
+      "change": -10.6171875,
+      "paired_se": 4.782435890626399
+    }
+  }
+}

@@ -13,6 +13,7 @@ from mcs.train import digest, save, write_json
 
 from .env import A, T, preflight
 from .model import compress, init, logprob, memory, policy
+from .report import limit_local
 
 SEQ = 5
 SCALE = 10.0
@@ -23,31 +24,39 @@ def observe(w, s):
     return compress(image), loc
 
 
-def rollout(w, p, key, batch, variation, flight_scale, preflight_cost=0.0):
+def rollout(w, p, key, batch, variation, flight_scale, preflight_cost=0.0, steer_loss=0.0):
     rng, noise = jax.random.split(key)
     start = jax.vmap(lambda k: w.reset(k, variation))(jax.random.split(rng, batch))
     eps = jax.random.normal(noise, (T // SEQ, SEQ, batch, A, 2))
 
     def step(carry, white):
         s, h, count = carry
-        obs = observe(w, s)
+        image, loc = jax.vmap(w.observe)(s)
+        obs = compress(image), loc
         h, (mu, v) = policy(p, h, obs)
         action = mu + j.exp(j.tanh(p["logstd"])) * white
         cmd = action * flight_scale
-        if preflight_cost:
+        target = None
+        if steer_loss:
+            cmd, trimmed, _, _ = jax.vmap(lambda state, a, wall: limit_local(w, state, a, wall))(
+                s, cmd, image[..., -1]
+            )
+        if preflight_cost or steer_loss:
             cmd, blocked = jax.vmap(lambda state, a: preflight(w, state, a))(s, cmd)
             count += blocked.sum(1)
+        if steer_loss:
+            target = jax.lax.stop_gradient((cmd / flight_scale, trimmed | blocked))
         nxt, reward, _ = jax.vmap(w.step)(s, cmd)
         if preflight_cost:
             reward -= preflight_cost * blocked
         active = (~s.complete[:, None]) & (s.energy > 1e-5)
-        return (nxt, h, count), (obs, action, logprob(p, mu, action), v, reward / SCALE, active)
+        return (nxt, h, count), (obs, action, logprob(p, mu, action), v, reward / SCALE, active, target)
 
     def fragment(carry, white):
         nxt, transitions = jax.lax.scan(step, carry, white)
         return nxt, (carry[1], transitions)
 
-    (end, _, rejected), (hist, (obs, action, lp, v, reward, active)) = jax.lax.scan(
+    (end, _, rejected), (hist, (obs, action, lp, v, reward, active, target)) = jax.lax.scan(
         fragment, (start, memory(batch), j.zeros(batch, j.int32)), eps
     )
 
@@ -68,14 +77,14 @@ def rollout(w, p, key, batch, variation, flight_scale, preflight_cost=0.0):
     adv = (adv - adv.sum(axes) / n) * active
     adv = adv / j.sqrt((adv**2).sum(axes) / n + 1e-6)
     # The sequence dimension survives shuffling, initial states are detached.
-    rows = (obs, action, lp, v, adv, returns, active)
+    rows = (obs, action, lp, v, adv, returns, active, target)
     pack = lambda x: x.swapaxes(1, 2).reshape((-1, SEQ, *x.shape[3:]))
     return (end, rejected), (hist.reshape((-1, *hist.shape[2:])), jax.tree.map(pack, rows))
 
 
-def loss(p, train):
+def loss(p, train, steer_loss=0.0, entropy_target=None):
     h, rows = train
-    obs, action, oldlp, oldv, adv, returns, active = jax.tree.map(lambda x: x.swapaxes(0, 1), rows)
+    obs, action, oldlp, oldv, adv, returns, active, target = jax.tree.map(lambda x: x.swapaxes(0, 1), rows)
     _, (mean, v) = jax.lax.scan(lambda h, o: policy(p, h, o), h, obs)
     delta = logprob(p, mean, action) - oldlp
     ratio = j.exp(delta)
@@ -85,8 +94,14 @@ def loss(p, train):
     avg = lambda x: (x * active).sum((0, 1)) / normal
     critic = 0.5 * avg(j.maximum((v - returns) ** 2, (value - returns) ** 2))
     actor = -avg(j.minimum(ratio * adv, clipped * adv))
+    if steer_loss:
+        # On-policy ratios use raw samples. Only the auxiliary regression
+        # sees the projection, which may be many-to-one and non-differentiable.
+        accepted, changed = target
+        actor += steer_loss * avg(changed * j.square(mean - accepted).sum(-1))
     entropy = (j.tanh(p["logstd"]) + 0.5 * np.log(2 * np.pi * np.e)).sum(-1)
-    return (actor + 0.1 * critic - 0.01 * entropy).sum(), (
+    regularizer = -0.01 * entropy if entropy_target is None else 0.03 * (entropy - entropy_target) ** 2
+    return (actor + 0.1 * critic + regularizer).sum(), (
         critic.mean(),
         entropy.mean(),
         avg(ratio - 1 - delta).mean(),
@@ -104,7 +119,9 @@ def build(w, args):
     def update(carry, key):
         p, _ = carry
         rng, shuffle = jax.random.split(key)
-        _, samples = rollout(w, p, rng, args.batch, args.variation, args.flight_scale, args.preflight_cost)
+        _, samples = rollout(
+            w, p, rng, args.batch, args.variation, args.flight_scale, args.preflight_cost, args.steer_loss
+        )
         permute = lambda key: jax.random.permutation(key, args.batch * T // SEQ)
         indices = jax.vmap(permute)(jax.random.split(shuffle, args.epochs))
         indices = indices.reshape((args.minibatches * args.epochs, -1))
@@ -112,7 +129,9 @@ def build(w, args):
         def minibatch(carry, index):
             p, state = carry
             data = jax.tree.map(lambda x: x[index], samples)
-            (_, stats), grad = jax.value_and_grad(loss, has_aux=True)(p, data)
+            (_, stats), grad = jax.value_and_grad(loss, has_aux=True)(
+                p, data, args.steer_loss, args.entropy_target
+            )
             changes, state = jax.vmap(opt.update)(grad, state, p)
             return (optax.apply_updates(p, changes), state), stats
 
@@ -128,6 +147,7 @@ def build(w, args):
             args.variation,
             args.flight_scale,
             args.preflight_cost,
+            args.steer_loss,
         )
         return jax.tree.map(j.mean, dict(jax.vmap(w.summary)(end), rejected=rejected))
 

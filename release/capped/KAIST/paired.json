@@ -1,0 +1,231 @@
+{
+  "city": "KAIST",
+  "episodes": 128,
+  "seed": 619901,
+  "original": "baba5abddea93ed801f822cd9ae9cc04e01ced31ebbcdd68b13afb54d557778b",
+  "checked": "f076744a38e06cd63cb58b3886161225bd06f08ac28b50ce3b402a6b9add999d",
+  "flight_scales": [
+    0.55,
+    0.42
+  ],
+  "training_nominal": {
+    "dcr": {
+      "before": 0.5148103167302907,
+      "after": 0.4794784779660404,
+      "change": -0.03533183876425028,
+      "paired_se": 0.0036135125659955965
+    },
+    "fairness": {
+      "before": 0.575708698714152,
+      "after": 0.5380081599578261,
+      "change": -0.03770053875632584,
+      "paired_se": 0.003502720884390681
+    },
+    "hit": {
+      "before": 382.25,
+      "after": 410.0078125,
+      "change": 27.7578125,
+      "paired_se": 3.779017425011702
+    },
+    "rejected": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    }
+  },
+  "training_checked": {
+    "dcr": {
+      "before": 0.520743872737512,
+      "after": 0.48526948993094265,
+      "change": -0.03547438280656934,
+      "paired_se": 0.003978135718465175
+    },
+    "fairness": {
+      "before": 0.5767875667661428,
+      "after": 0.5391570925712585,
+      "change": -0.0376304741948843,
+      "paired_se": 0.0037869985519062535
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 381.3671875,
+      "after": 408.5390625,
+      "change": 27.171875,
+      "paired_se": 3.800239408107348
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    }
+  },
+  "local_original": {
+    "dcr": {
+      "before": 0.520743872737512,
+      "after": 0.495628735749051,
+      "change": -0.025115136988461018,
+      "paired_se": 0.004476963347870505
+    },
+    "fairness": {
+      "before": 0.5767875667661428,
+      "after": 0.5545865048188716,
+      "change": -0.022201061947271228,
+      "paired_se": 0.004327853449129763
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 381.3671875,
+      "after": 42.3828125,
+      "change": -338.984375,
+      "paired_se": 3.511633232489212
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 350.84375,
+      "change": 350.84375,
+      "paired_se": 4.800286007668021
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 273.71875,
+      "change": 273.71875,
+      "paired_se": 4.227315233358525
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 44.890625,
+      "change": 44.890625,
+      "paired_se": 4.466592341214217
+    }
+  },
+  "local_checked": {
+    "dcr": {
+      "before": 0.48526948993094265,
+      "after": 0.5248771789483726,
+      "change": 0.03960768901742995,
+      "paired_se": 0.0037550037243561235
+    },
+    "fairness": {
+      "before": 0.5391570925712585,
+      "after": 0.576429421082139,
+      "change": 0.03727232851088047,
+      "paired_se": 0.0035989343754575984
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 408.5390625,
+      "after": 33.921875,
+      "change": -374.6171875,
+      "paired_se": 2.7225301486220954
+    },
+    "changed": {
+      "before": 0.0,
+      "after": 333.671875,
+      "change": 333.671875,
+      "paired_se": 4.719586499290633
+    },
+    "turned": {
+      "before": 0.0,
+      "after": 293.7421875,
+      "change": 293.7421875,
+      "paired_se": 4.716276449170338
+    },
+    "stopped": {
+      "before": 0.0,
+      "after": 21.09375,
+      "change": 21.09375,
+      "paired_se": 3.7086870896102475
+    }
+  },
+  "deployment": {
+    "dcr": {
+      "before": 0.495628735749051,
+      "after": 0.5248771789483726,
+      "change": 0.029248443199321628,
+      "paired_se": 0.0045994162457416886
+    },
+    "fairness": {
+      "before": 0.5545865048188716,
+      "after": 0.576429421082139,
+      "change": 0.021842916263267398,
+      "paired_se": 0.004420365487854283
+    },
+    "hit": {
+      "before": 0.0,
+      "after": 0.0,
+      "change": 0.0,
+      "paired_se": 0.0
+    },
+    "rejected": {
+      "before": 42.3828125,
+      "after": 33.921875,
+      "change": -8.4609375,
+      "paired_se": 2.259546195329387
+    },
+    "changed": {
+      "before": 350.84375,
+      "after": 333.671875,
+      "change": -17.171875,
+      "paired_se": 6.438306074590831
+    },
+    "turned": {
+      "before": 273.71875,
+      "after": 293.7421875,
+      "change": 20.0234375,
+      "paired_se": 6.283614965363622
+    },
+    "stopped": {
+      "before": 44.890625,
+      "after": 21.09375,
+      "change": -23.796875,
+      "paired_se": 5.582652926936518
+    }
+  }
+}

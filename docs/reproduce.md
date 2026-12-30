@@ -1,5 +1,53 @@
 # 人机协同采集和 Cubic Map
 
+[任务首页](../README.md) · [实测离线回放](../showcase/replay.html) · [逐步记录](../showcase/trace.json)
+
+## 航前调整也参与采样和学习
+
+旧版只在评测时尝试局部转向。新版在采样时先在 20 × 20 局部占用图中搜寻安全方向，再用真实多边形检查剩余航段。PPO 的似然比仍基于原始高斯提案。局部转向或最终被否决时增加一项蒸馏损失，让策略均值接近实际获准的指令，按飞行尺度还原并停止目标梯度。这样避免直接把投影动作作为高斯样本。每个被最后一级检查否决的指令另扣 0.75。局部动作只读可见环境，最终多边形检查需地图，不能视为完全依赖机载观测。
+
+```bash
+./mcs-docker build
+./human-drone fetch
+BACKEND=gpu ./mcs-docker build
+for city in KAIST NCSU; do
+  BACKEND=gpu GPU=0 ./human-drone train --city "$city" --updates 8000 \
+    --flight-scale 0.37 --preflight-cost 0.75 --steer-loss 0.08 --out "runs/$city-steer"
+  ./human-drone eval --local-check --city "$city" \
+    --model "runs/$city-steer/best.npz" --out "runs/eval-$city-cpu"
+  ./mcs-docker -m cubic.compare --compare-scales "release/cubic/$city" \
+    "runs/eval-$city-cpu" "runs/$city-pair.json"
+done
+
+BACKEND=gpu GPU=0 ./human-drone train --city KAIST --updates 6000 \
+  --flight-scale 0.42 --preflight-cost 0.75 --steer-loss 0.04 \
+  --entropy-target 1.55 --out runs/KAIST-capped
+./human-drone eval --local-check --city KAIST \
+  --model runs/KAIST-capped/best.npz --out runs/eval-cap-cpu
+./mcs-docker -m cubic.compare --compare-scales release/cubic/KAIST \
+  runs/eval-cap-cpu runs/cap-pair.json
+./replay-task
+./mcs-docker -m mcs.verify --infer
+```
+
+前两组每城 8,000 轮 × 16 局 × 100 步。KAIST 后半程的策略熵从约 1.84 持续升至 3.73，最终否决次数增加，采集率下滑。追加第三组 KAIST 实验，将熵奖励改为惩罚 `0.03 × (H − 1.55)²`，飞行尺度调整为 0.42，蒸馏系数改为 0.04，跑 6,000 轮。三次合计 3,520 万团队步。训练均在 RTX PRO 5000 上完成。评测按种子 619901 共享 128 组动作噪声，主表是 CPU 的 `local` 组，即全部策略都启用局部转向及最终航前检查。用归档目录中的 `best.npz` 替换训练路径即可直接评估。目录中另存 `gpu/` 评测，训练正则项不进入测试指标。
+
+|地点及训练|采集率 ↑|Jain ↑|局部调整 ↓|最终否决 ↓|相对首版采集率差值 ± 配对标准误|
+|---|---:|---:|---:|---:|---:|
+|[KAIST 首版](../release/cubic/KAIST/results.json)|49.56%|0.555|350.84|42.38|—|
+|[KAIST 局部蒸馏](../release/steer/KAIST/paired.json)|48.14%|0.536|336.05|13.57|−1.42 ± 0.41 个百分点|
+|[KAIST 目标熵](../release/capped/KAIST/paired.json)|52.49%|0.576|333.67|33.92|+2.92 ± 0.46 个百分点|
+|[NCSU 首版](../release/cubic/NCSU/results.json)|31.02%|0.341|310.62|12.51|—|
+|[NCSU 局部蒸馏](../release/steer/NCSU/paired.json)|32.19%|0.342|290.19|5.44|+1.17 ± 0.48 个百分点|
+
+KAIST 目标熵模型提高了采集率，最终否决次数仍高于只加局部蒸馏的方案。关闭两级检查后，原始动作平均触发 410 次受阻，说明部署效果依赖航前检查。评测时每步清空记忆后，目标熵模型采集率从 52.49% 降至 47.88%，NCSU 局部蒸馏组则从 32.19% 升至 32.73%。当前结果不能证明记忆对所有地图都有效。GPU 复测的三项新采集率依次为 48.38%、52.15%、32.40%。
+
+每局有 600 个潜在指令。局部调整包含转向、减速和局部停飞，最终否决指真实地图检查后强制停飞。两类事件可以重叠。所有表中方法最终执行的受阻数均为零，原始指令仍常常需要调整。将飞行尺度和优化目标一起调整，不能归因于单项参数。不同于改变训练策略和尺度，旧版 `cubic.compare` 默认拒绝跨尺度比较，这里通过 `--compare-scales` 显式记录两组尺度并输出 `deployment` 的对照。
+
+[首页回放](../showcase/replay.html)使用固定验证评分较高的 KAIST 目标熵模型，取原始需求第 0 局。该局采集率 49.96%，累计补能 60.60。六色轨迹是无人机，绿色空心点表示行人在该步真实完成采集，绿色加号是充电站。帧内的 `uploads` 和 `human_sites` 可分别核算无人机和行人的贡献，`charge` 是逐机累计补能。验证器同时核对同站同时隙内空地互斥、总量、调整、最终否决和补能。随仓库发布的记录不含行人身份和逐人轨迹。
+
+## 原始重建与对照
+
 在 [BIT-MCS / human_drone_SC](https://github.com/BIT-MCS/human_drone_SC/tree/7bc426c4646e0e680d9b8619f0bdce347d0e2df5) 的两张校园地图上，六架无人机各自决定下一段飞行方向和距离。行人的运动和采集机会随时间变化。无人机只能看到近处的剩余数据、行人、建筑、充电站和自身电量。把有限电能花在行人难以到达的位置，通常能提高整座校园的采集率。
 
 | 地图 | 场地大小（米） | 行人 | 采集点 | 障碍物多边形 | 充电站 |
