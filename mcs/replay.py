@@ -6,8 +6,20 @@ from pathlib import Path
 
 import numpy as np
 
+from . import atlas, tracks
+
 METRICS = ("aoi", "violation", "response", "energy")
-MAP_KEYS = ("city", "bounds", "extent", "nodes", "edges", "zones", "stations", "n_drones", "dt")
+MAP_KEYS = (
+    "city",
+    "bounds",
+    "extent",
+    "nodes",
+    "edges",
+    "zones",
+    "stations",
+    "n_drones",
+    "dt",
+)
 
 
 def from_trace(world, label, trace):
@@ -24,17 +36,25 @@ def from_trace(world, label, trace):
     def history(name):
         return prepend(getattr(states, name), getattr(start, name))
 
+    if c.road and c.cars:
+        # Verify each move on the simulator graph, including turn direction.
+        node = history("node")
+        expected = np.asarray(scene.neighbors)[node[:-1], np.asarray(actions)[:, c.drones :]]
+        if not np.array_equal(node[1:], expected) or not np.array_equal(
+            history("pos")[:, c.drones :], np.asarray(scene.nodes)[node]
+        ):
+            raise ValueError("A recorded car left its directed road graph")
     age, wait, served = history("age"), history("wait"), history("served")
     calls = (np.arange(c.horizon + 1)[:, None] >= np.asarray(world.when)) & (served == 0)
     charging = np.zeros_like(actions, dtype=bool)
     if c.charging:
-        distance = np.linalg.norm(
-            np.asarray(states.pos)[:, :, None, :] - np.asarray(world.stations), axis=-1
-        )
+        distance = np.linalg.norm(np.asarray(states.pos)[:, :, None, :] - np.asarray(world.stations), axis=-1)
         charging = (np.asarray(actions) == 0) & (distance.min(-1) <= 100.0)
     return {
         "label": label,
         "city": c.city,
+        "legacy_grid": c.legacy_grid,
+        "mode": c.mode,
         "dt": DT,
         "n_drones": c.drones,
         "battery": c.battery,
@@ -94,12 +114,10 @@ def _validate(runs):
 def _geojson(runs):
     """Keep visibility gaps separate. Times are relative to the episode start."""
     first = runs[0]
-    lo, hi = np.asarray(first["bounds"], float)
-    scale = (hi - lo) / first["extent"]
     features = []
 
     def add(kind, geometry, xy, **props):
-        coords = (lo + np.asarray(xy, float) * scale).round(8).tolist()
+        coords = tracks.wgs84(xy, first["bounds"], first["extent"]).round(8).tolist()
         features.append(
             {
                 "type": "Feature",
@@ -110,7 +128,13 @@ def _geojson(runs):
 
     if len(first["edges"]):
         roads = np.asarray(first["nodes"])[np.asarray(first["edges"], int)]
-        add("road", "MultiLineString", roads, source=_source(first))
+        add(
+            "road",
+            "MultiLineString",
+            roads,
+            source=_source(first),
+            constrained=first.get("road_map") is not None,
+        )
     for i, xy in enumerate(first["stations"]):
         add("charger", "Point", xy, index=i)
     for x, y, u, v in first["zones"]:
@@ -121,6 +145,8 @@ def _geojson(runs):
         policy = str(run["label"])
         agents, poi = np.asarray(run["agents"]), np.asarray(run["poi"])
         times = np.arange(len(agents)) * dt
+        fleet = tracks.Tracks(np.arange(agents.shape[1]), times, agents)
+        distances = fleet.distance_m()
         for i, track in enumerate(agents.transpose(1, 0, 2)):
             add(
                 "uav" if i < drones else "car",
@@ -129,11 +155,12 @@ def _geojson(runs):
                 policy=policy,
                 index=i,
                 time_s=times.tolist(),
+                distance_m=float(distances[:, i].sum()),
+                segment_speed_mps=(distances[:, i] / dt).tolist(),
                 energy_ratio=np.asarray(run["energy"])[:, i].tolist(),
             )
         for j, visible in enumerate(np.asarray(run["visible"], bool).T):
-            ends = np.flatnonzero(np.diff(np.r_[False, visible, False]))
-            for start, stop in ends.reshape(-1, 2):
+            for start, stop in tracks.visible_intervals(visible):
                 segment = poi[start:stop, j]
                 single = len(segment) == 1
                 add(
@@ -170,8 +197,17 @@ def _geojson(runs):
 
 
 def _source(run):
-    return {"kaist": "KAIST · © OpenStreetMap contributors", "sf": "San Francisco · Synthetic grid"}.get(
-        run["city"], run["city"]
+    if run["city"] == "sf":
+        return "San Francisco · " + ("Legacy grid" if run.get("legacy_grid") else "DataSF / SF Public Works")
+    if run["city"] == "kaist":
+        return "KAIST · GraphML"
+    return run["city"]
+
+
+def _road_path(nodes, edges):
+    return "".join(
+        f"M{nodes[i][0]} {nodes[i][1]}L{nodes[j][0]} {nodes[j][1]}"
+        for i, j in np.unique(np.sort(edges, axis=1), axis=0)
     )
 
 
@@ -187,6 +223,9 @@ def _project(runs):
 
     data = {
         "source": _source(first),
+        "map_credit": atlas.CREDIT if atlas.covers(first["city"], first["bounds"]) else None,
+        "mode": first.get("mode", ""),
+        "legacy_grid": first.get("legacy_grid", False),
         "dt": float(first["dt"]),
         "drones": int(first["n_drones"]),
         "battery": first.get("battery"),
@@ -216,19 +255,36 @@ def _project(runs):
     # Draw coincident opposite directed road edges only once.
     edges = np.asarray(first["edges"], int).reshape(-1, 2)
     nodes = points(np.asarray(first["nodes"]).reshape(-1, 2))
-    roads = "".join(
-        f"M{nodes[i][0]} {nodes[i][1]}L{nodes[j][0]} {nodes[j][1]}"
-        for i, j in np.unique(np.sort(edges, axis=1), axis=0)
-    )
+    roads = _road_path(nodes, edges)
     (x, y), (u, v) = points([np.zeros(2), extent])
     drawing = [
-        '<rect width="560" height="520" fill="#0c2032"/>',
-        f'<path d="M{x} {y}V{v}H{u}V{y}Z" fill="#122b40" stroke="#47617a" stroke-dasharray="3 5"/>',
-        f'<path d="{roads}" stroke="#426078" stroke-width="1.5" fill="none"/>',
+        '<rect width="560" height="520" fill="#e5edf0"/>',
+        f'<path d="M{x} {y}V{v}H{u}V{y}Z" fill="#f6f7f7" stroke="#657989"/>',
     ]
+    city = first["city"]
+    if data["map_credit"]:
+        layer = atlas.svg_image(city, first["bounds"], x, v, u - x, y - v)
+        drawing.append(f'<g id="cartography">{layer}</g>')
+    if city == "kaist" and data["road_map"] and data["map_credit"]:
+        from .data import load_scene
+
+        # Compare coordinates rather than node IDs, which change after a closure.
+        intact = load_scene("kaist", "fixed", 1)
+        whole = points(intact.nodes)
+        open_links = {(tuple(nodes[i]), tuple(nodes[j])) for i, j in edges}
+        closed = [(i, j) for i, j in intact.edges if (tuple(whole[i]), tuple(whole[j])) not in open_links]
+        all_roads = _road_path(whole, np.asarray(closed, int).reshape(-1, 2))
+        drawing.append(
+            f'<path class="street" d="{all_roads}" stroke="#cd4a60" '
+            'stroke-width="1.6" fill="none" stroke-dasharray="3 3"/>'
+        )
+    thickness = 0.67 if city == "sf" else 1.75
+    drawing.append(
+        f'<path class="street" d="{roads}" stroke="#567c9b" stroke-width="{thickness}" fill="none"/>'
+    )
     for zone in first["zones"]:
         (x, y), (u, v) = points(np.asarray(zone).reshape(2, 2))
-        drawing.append(f'<path d="M{x} {y}V{v}H{u}V{y}Z" fill="url(#hatch)" stroke="#c06b71"/>')
+        drawing.append(f'<path class="zone" d="M{x} {y}V{v}H{u}V{y}Z" fill="url(#hatch)" stroke="#c06b71"/>')
     for x, y in data["stations"]:
         drawing.append(f'<use href="#station" x="{x}" y="{y}"/>')
     return data, _SYMBOLS + '<g id="map">' + "".join(drawing) + "</g>"
@@ -253,7 +309,7 @@ _SYMBOLS = """
  <path d="M-4 -3H3L5 0H-4Z" fill="#422f21"/>
  <circle cx="-4" cy="5" r="2"/><circle cx="4" cy="5" r="2"/>
 </g>
-<circle id="poi" r="3" fill="#a9c8ef" stroke="#173451"/>
+<circle id="poi" r="2.65" fill="#2852b7" stroke="white" stroke-width=".8"/>
 <g id="alert">
  <path d="M0 -8L8 0L0 8L-8 0Z" fill="#ff737b" stroke="#481921"/>
  <path d="M0 -4V1M0 2V4" stroke="#481921" stroke-width="2"/>
@@ -286,7 +342,7 @@ def _summary(data, symbols):
                 svg.append(f'<use href="#{symbol}" x="{x}" y="{y}"/>')
         for i, track in enumerate(zip(*run["agents"])):
             air = i < data["drones"]
-            symbol, color = ("uav", "#43eee2") if air else ("car", "#ffc165")
+            symbol, color = ("uav", "#008578") if air else ("car", "#df6500")
             points = " ".join(f"{x},{y}" for x, y in track)
             x, y = track[-1]
             svg.append(
@@ -305,10 +361,15 @@ def _summary(data, symbols):
             )
         svg.append("</g>")
     for i, (symbol, name) in enumerate(
-        zip(["uav", "car", "poi", "alert", "station"], ["UAV", "Car", "PoI", "Pending", "Charger"])
+        zip(
+            ["uav", "car", "poi", "alert", "station"],
+            ["UAV", "Car", "PoI", "Pending", "Charger"],
+        )
     ):
         x = 43 + i * 111
         svg.append(f'<use href="#{symbol}" x="{x}" y="721"/><text x="{x + 16}" y="727">{name}</text>')
+    if data.get("map_credit"):
+        svg.append(f'<text x="{w - 32}" y="749" font-size="12" text-anchor="end">{atlas.CREDIT}</text>')
     return "".join(svg) + "</svg>\n"
 
 
@@ -334,7 +395,7 @@ _HTML = r"""<!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
 <title>空地协同感知 · 同场回放</title>
 <style>
 :root{--ink:#132f45;--dim:#4f697b;--line:#cbdadf;--teal:#006f69;--orange:#ad4e13}
@@ -345,7 +406,14 @@ main{max-width:1210px;margin:auto;padding:16px 24px 44px}
 header,.head{justify-content:space-between}
 h1,h2,p{margin:0}h1{font-size:clamp(22px,2.5vw,31px)}h2{font-size:17px}
 .tag{font:600 12px/1.6 monospace;letter-spacing:.16em;color:var(--teal)}
-header small{display:block;text-align:right}small,.note,footer,aside{font-size:13px;color:var(--dim)}
+header small{display:block;text-align:right}
+#credit{font:12px/1.6 system-ui;color:#496477}
+#credit a{color:inherit}
+#toggles{gap:10px}.street{opacity:.75}
+body.no-roads .street,body.no-map #cartography{display:none}
+body.no-map .street{opacity:1}
+body.sf .street{opacity:.46}
+small,.note,footer,aside{font-size:13px;color:var(--dim)}
 button,select{border:1px solid var(--line);color:var(--ink);font:inherit;background:white;padding:6px 10px;border-radius:7px;cursor:pointer;max-width:100%}
 button:hover,select:hover{border-color:var(--teal)}
 :focus-visible{outline:3px solid #2fb2ce;outline-offset:2px}
@@ -381,7 +449,7 @@ footer{line-height:1.9}
 <main>
 <header>
  <div><div class="tag">MOBILE CROWDSENSING</div><h1>空地协同感知 · 同场回放</h1></div>
- <div><b id="scene"></b><small id="source"></small></div>
+ <div><b id="scene"></b><small id="source"></small><small id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></small></div>
 </header>
 <nav aria-label="回放控制">
  <button id="play">播放</button><button id="prev" aria-label="上一步">−1</button><button id="next" aria-label="下一步">+1</button>
@@ -399,7 +467,10 @@ footer{line-height:1.9}
  <span><svg><use href="#station" x="10" y="10"/></svg>充电站</span>
  <span><svg><rect width="21" height="21" fill="url(#hatch)"/></svg>禁飞区</span>
  </div>
- <div class="row">
+ <div class="row" id="toggles">
+ <label><input type="checkbox" id="base" checked>底图</label>
+ <label><input type="checkbox" id="roads" checked>路网</label>
+ <label><input type="checkbox" id="people">人流轨迹</label>
  <label><input type="checkbox" id="links" checked>服务与中继</label>
  <select id="trail" aria-label="轨迹长度"><option value="0">全部轨迹</option><option value="12" selected>近 12 步</option><option value="-1">隐藏轨迹</option></select>
  <button id="reset">复位地图</button>
@@ -415,7 +486,7 @@ footer{line-height:1.9}
 </article>
 <footer>空格播放或暂停，左右键单步移动，点击曲线跳转。拖动地图平移，滚轮同步缩放，指向目标查看经纬度、信息年龄或剩余电量。
 绿色圆环表示本时隙在充电，红色圆环表示电量耗尽。响应率按已响应数除以全局总请求数计算。
-白色虚线表示本步成功采集或响应，紫色虚线表示无人机与车辆间的实际中继。应急点响应后消失。轨迹按决策时刻直线连接，图中为单局记录。</footer>
+蓝色细线是仿真道路，红色虚线是 KAIST 封闭路段。勾选人迹查看感知点移动，蓝色虚线表示本步成功采集或响应，紫色虚线表示无人机与车辆间的实际中继。应急点响应后消失。轨迹按决策时刻直线连接，图中为单局记录。</footer>
 </main>
 <script type="application/json" id="data"><!--data--></script>
 <script>
@@ -424,9 +495,16 @@ const $=id=>document.getElementById(id);
 const d=JSON.parse($("data").textContent), runs=d.runs, last=runs[0].agents.length-1;
 const cards=[], colours=["#006f69","#ad4e13"], fields=["aoi","violation","response","energy"];
 let frame=last, playing=false, timer, view=[0,0,560,520], drag=null;
-$("source").textContent=d.source+(d.road_map===null?"":" · 路网 "+d.road_map)+(d.battery?" · 每台 "+(d.battery/1000)+" kJ":"");
+$("source").textContent=d.source+(d.road_map===null?" · 自由移动":d.source.startsWith("KAIST")?" · 路网 "+d.road_map:d.legacy_grid?" · 合成网格":" · 有向路网")+(d.battery?" · 每台 "+(d.battery/1000)+" kJ":"");
 $("scene").textContent=d.drones+" 架无人机 · "+(runs[0].agents[0].length-d.drones)+" 辆车 · 每步 "+d.dt+" 秒";
 $("time").max=last;
+if(!d.map_credit){$("credit").remove();$("base").parentNode.remove()}
+else $("base").onchange=()=>document.body.classList.toggle("no-map",!$("base").checked);
+if(d.source.startsWith("San Francisco"))document.body.classList.add("sf");
+$("roads").onchange=()=>document.body.classList.toggle("no-roads",!$("roads").checked);
+if(d.road_map===null){$("roads").checked=false;$("roads").onchange()}
+if(d.mode!=="mobile")$("people").parentNode.hidden=true;
+$("scene").textContent+=" · "+runs[0].visible[0].filter(Boolean).length+" 个感知点"+(d.mode==="random"?" · 随机点":d.mode==="static"||d.mode==="arrival"?" · 归一化点位":"");
 if(runs.length===1)$("pair").className="single";
 function value(k,v){
  return k==="response"||k==="violation" ? (100*v).toFixed(1)+"%" : v.toFixed(2);
@@ -442,21 +520,27 @@ function draw(card){
  card.map.setAttribute("viewBox",view.join(" "));
  const span=+$("trail").value, start=span>0?Math.max(0,frame-span):0;
  let shapes="";
+ if($("people").checked){
+   const recent=r.poi.slice(Math.max(0,frame-12),frame+1);
+   points.forEach((p,i)=>{
+     if(visible[i]&&!alert[i])shapes+=`<polyline points="${recent.map(row=>row[i]).join(" ")}" fill="none" stroke="#365db8" opacity=".55" stroke-width="1.2"/>`;
+   });
+ }
  if(span>=0){
    const path=r.agents.slice(start,frame+1);
    a.forEach((p,i)=>{
      shapes+=`<polyline points="${path.map(row=>row[i]).join(" ")}" fill="none"
-     stroke="${i<d.drones?"#43eee2":"#ffc165"}" opacity=".68" stroke-width="1.9"/>`;
+     stroke="${i<d.drones?"#008578":"#e15b05"}" opacity=".94" stroke-width="2.45" stroke-linejoin="round"/>`;
    });
  }
  points.forEach((p,i)=>{if(visible[i]&&!alert[i])shapes+=icon("poi",p)});
  if($("links").checked){
    const line=(p,q,c)=>`<path d="M${p}L${q}" stroke="${c}" stroke-width="1.7" stroke-dasharray="4 2"/>`;
    for(const [i,j] of r.links[frame]){
-     shapes+=line(a[i],points[j],"white");
-     shapes+=`<circle cx="${points[j][0]}" cy="${points[j][1]}" r="5" fill="none" stroke="white"/>`;
+     shapes+=line(a[i],points[j],"#1556a6");
+     shapes+=`<circle cx="${points[j][0]}" cy="${points[j][1]}" r="5" fill="none" stroke="#1556a6"/>`;
    }
-   for(const [i,j] of r.relay[frame])shapes+=line(a[i],a[d.drones+j],"#d9a0ff");
+   for(const [i,j] of r.relay[frame])shapes+=line(a[i],a[d.drones+j],"#8c29bf");
  }
  points.forEach((p,i)=>{if(visible[i]&&alert[i])shapes+=icon("alert",p)});
  a.forEach((p,i)=>{
@@ -503,8 +587,8 @@ for(const [index,run] of runs.slice(0,2).entries()){
  <div class="readings">${["AoI · 步","超阈率","响应率","用电 · kJ"].map(k=>`<div><small>${k}</small><strong></strong></div>`).join("")}</div>
  <svg class="map" viewBox="0 0 560 520" aria-label="路网轨迹">
  <svg width="560" height="520"><use href="#map"/><g></g></svg>
- <g fill="white" font-size="13" stroke="#0c2032" stroke-width="3" paint-order="stroke">
-  <text x="14" y="489"></text><path stroke="white" stroke-width="2" fill="none"/>
+ <g fill="#173451" font-size="13" stroke="white" stroke-width="3" paint-order="stroke">
+  <text x="14" y="489"></text><path stroke="#173451" stroke-width="2" fill="none"/>
   <text x="538" y="25" text-anchor="middle">N</text><path d="M538 31l-6 19 6-4 6 4Z"/>
  </g></svg><div class="hint"></div>`;
  $("pair").append(section);
@@ -517,7 +601,7 @@ for(const [index,run] of runs.slice(0,2).entries()){
  card.select.onchange=()=>seek(frame);
  map.onwheel=e=>{
    e.preventDefault();
-   const [x,y]=locate(e,map), w=Math.min(560,Math.max(140,view[2]*Math.exp(e.deltaY*.002)));
+   const [x,y]=locate(e,map), w=Math.min(560,Math.max(70,view[2]*Math.exp(e.deltaY*.002)));
    viewport(x-(x-view[0])*w/view[2],y-(y-view[1])*w/view[2],w);
  };
  map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag=locate(e,map)};
@@ -573,7 +657,7 @@ function play(){
 $("chart").onclick=e=>move((e.offsetX-55)*last/($("chart").clientWidth-74));
 $("play").onclick=play;$("prev").onclick=()=>move(frame-1);$("next").onclick=()=>move(frame+1);
 $("time").oninput=()=>move(+$("time").value);$("reset").onclick=()=>viewport(0,0,560);
-$("metric").onchange=chart;$("links").onchange=$("trail").onchange=()=>cards.forEach(draw);
+$("metric").onchange=chart;$("people").onchange=$("links").onchange=$("trail").onchange=()=>cards.forEach(draw);
 window.onresize=chart;
 window.onkeydown=e=>{
  if(e.target.matches("input,select,button"))return;
