@@ -1,5 +1,7 @@
 # DRL-SIM · 十辆车如何分配有限电量
 
+[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+
 每局发布 64 个任务。十辆车独立选择贡献量，按比例分账，并从社交网络获得额外收益。下面的图来自同一个测试局，展示按剩余轮次调整贡献的 IPPO 和逐车单轮最佳应对。每一列对应一个任务，颜色越深贡献越多。
 
 ![从第 1 轮到第 64 轮的逐车贡献](showcase/preview.svg)
@@ -72,3 +74,16 @@ done
 本次在 RTX PRO 5000 72GB 上训练，CPU Docker 评测。使用现有 NVIDIA 容器支持即可选择 GPU。若用 CPU，去掉 GPU 构建命令和训练前的环境变量。训练目录需为新路径，恢复时沿用相同参数加 `--resume`。原成本表、关系矩阵、空轮奖惩、Q 裁剪修复、原版与 E-R 图实验详见[复现说明](docs/reproduce.md)。
 
 本分支保留共用 Docker 镜像、数值工具和历史代码。通用空地协同训练、数据说明及其录制请看 [jax 主分支](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
+
+## 从模型推理到视频
+
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+
+```bash
+./replay-task runs/replay-check
+./mcs-docker -m mcs.recording jax-drl-sim --regenerated runs/replay-check
+scripts/record.sh build
+scripts/record.sh runs/replay-check runs/movie
+```
