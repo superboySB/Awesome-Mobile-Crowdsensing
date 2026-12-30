@@ -137,3 +137,17 @@ def test_dual_and_mask(w):
     x = model.features(w, w.reset(jax.random.key(0)))
     logits, _ = model.forward(model.init(3), jax.tree.map(lambda y: y[None], x), 0.55)
     assert np.all(jax.nn.softmax(logits[0])[~x[2]] == 0.0)
+
+
+def test_first_coverage_award_respects_competition_and_sentinel():
+    from indoor.train import first_credit
+
+    ids = j.array([[0, 2, 3], [1, 2, 3], [0, 1, 3]])
+    before = j.array([0, 1, 0])
+    np.testing.assert_array_equal(first_credit(ids, before), [2, 0, 0])
+
+
+def test_replay_ledger():
+    from mcs.verify import verify
+
+    verify(Path("showcase"))

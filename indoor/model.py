@@ -122,7 +122,9 @@ def forward(p, x, prior=0.0):
     h = j.tanh(dense(p["local"], obs))
     action = j.tanh(dense(p["action"], f))
     gate = dense(p["gate"], h)
-    logits = dense(p["policy"], h) + dense(p["score"], action)[..., 0] + (action * gate[:, :, None]).sum(-1)
+    logits = (
+        dense(p["policy"], h) + dense(p["score"], action)[..., 0] + (action * gate[:, :, None]).sum(-1)
+    )
     aux = j.broadcast_to(global_state[:, None], (*h.shape[:2], A * 8))
     c = j.tanh(dense(p["critic"], j.concatenate((h, aux), -1)))
     v = dense(p["value"], c)[..., 0]

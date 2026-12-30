@@ -80,7 +80,9 @@ def draw(path, w, traces, source):
         "T": T,
         "P": P,
     }
-    (path / "replay.html").write_text(PAGE.replace("__DATA__", json.dumps(payload, separators=(",", ":"))))
+    (path / "replay.html").write_text(
+        PAGE.replace("__DATA__", json.dumps(payload, separators=(",", ":")))
+    )
 
 
 PAGE = """<!doctype html><meta charset="utf-8">

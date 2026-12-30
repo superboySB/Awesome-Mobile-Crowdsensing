@@ -16,19 +16,35 @@ def main():
     p.add_argument("--prior", type=float, default=0.55)
     p.add_argument("--lift", type=float, default=0.1)
     p.add_argument("--dual", type=float, default=0.3)
+    p.add_argument("--ride-cost", type=float, default=0.0)
+    p.add_argument("--coverage", type=float, default=0.0)
+    p.add_argument("--entropy", type=float, default=0.01)
+    p.add_argument("--selection-ride", type=float, default=0.0)
     p.add_argument("--vime", type=float, default=0.05)
     p.add_argument("--seed", type=int, default=99)
     p.add_argument("--model")
-    p.add_argument("--alternative", help="Optional --prior 0 checkpoint for a paired comparison")
+    p.add_argument("--alternative", help="Optional reference checkpoint for a paired comparison")
     p.add_argument("--out", required=True)
     p.add_argument("--episodes", type=int, default=128)
     args = p.parse_args()
     if (
         min(args.batch, args.every, args.updates, args.validation, args.epochs, args.lr) <= 0
         or args.batch % 2
-        or min(args.prior, args.lift, args.dual, args.vime) < 0
+        or min(
+            args.prior,
+            args.lift,
+            args.dual,
+            args.vime,
+            args.ride_cost,
+            args.coverage,
+            args.entropy,
+            args.selection_ride,
+        )
+        < 0
     ):
-        p.error("Use an even, positive batch size, positive sizes and rate, and nonnegative coefficients.")
+        p.error(
+            "Use an even, positive batch size, positive sizes and rate, and nonnegative coefficients."
+        )
     w = World()
     if args.command == "train":
         train(w, args)

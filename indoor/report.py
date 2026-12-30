@@ -34,9 +34,8 @@ def evaluate(w, args):
     methods = ["random", "greedy", "patrol", "argmax"]
     if args.alternative:
         alternative, base = read(args.alternative)
-        if base != 0:
-            raise ValueError("Expected a checkpoint trained with --prior 0")
-        methods.append("no-prior")
+        comparator = "no-prior" if base == 0 else "reference"
+        methods.append(comparator)
         summary["alternative_sha256"] = digest(args.alternative)
     methods.append("trained")
     path = Path(args.out)
@@ -45,8 +44,8 @@ def evaluate(w, args):
     rows = []
     traces = {}
     for method in methods:
-        alt = method == "no-prior"
-        run = deploy(w, "trained" if alt else method, 0.0 if alt else prior, record=True)
+        alt = method in ("no-prior", "reference")
+        run = deploy(w, "trained" if alt else method, base if alt else prior, record=True)
         for group, noise in (("noisy", 5.0), ("fixed", 0.0)):
             for start in range(0, n, 16):
                 stats, trace = jax.device_get(
@@ -67,7 +66,7 @@ def evaluate(w, args):
             )
     for group in ("noisy", "fixed"):
         selected = [row for row in rows if row["group"] == group]
-        for name, sign in (("collected", 1), ("violation", -1), ("repeat", 1)):
+        for name, sign in (("collected", 1), ("violation", -1), ("repeat", 1), ("rides", -1)):
             values = np.array([row[name] for row in selected]).reshape(len(methods), n)
             for method, diff in zip(methods[:-1], sign * (values[-1] - values[:-1]), strict=True):
                 summary[group][method][f"gain_{name}"] = float(diff.mean())

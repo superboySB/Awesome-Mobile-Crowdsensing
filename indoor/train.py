@@ -38,6 +38,14 @@ def deploy(w, method, prior, record=False):
     return jax.jit(run)
 
 
+def first_credit(ids, before):
+    """Each point can credit one vehicle per period, including a valid empty visit."""
+    n = len(before)
+    order = j.arange(ids.size).reshape(ids.shape)
+    winner = j.full(n + 1, ids.size).at[ids].min(order)
+    return ((winner[ids] == order) & (j.append(before, 1)[ids] == 0)).sum(-1)
+
+
 def sample(w, p, multipliers, key, args):
     k1, k2 = jax.random.split(key)
     first = jax.vmap(w.reset)(jax.random.split(k1, args.batch))
@@ -52,6 +60,11 @@ def sample(w, p, multipliers, key, args):
         dual = (j.append(lam, 0.0)[ids] * (take > 0)).sum(-1)
         extrinsic = (dc - 2.0) / 100.0
         extra = args.dual * dual + args.lift * j.clip(bonus / 100.0, -1.0, 1.0)
+        if args.coverage:
+            unique = jax.vmap(first_credit)(ids, s.visits[:, s.t[0] // P])
+            extra += args.coverage * unique
+        if args.ride_cost:
+            extra -= args.ride_cost * ((a == 25) | (a == 26))
         obs, target = vime.inputs(w.nodes[s.node], a, w.nodes[nxt.node])
         return nxt, (x, a, logprob(logit, a), v, extrinsic + extra, obs, target)
 
@@ -79,7 +92,7 @@ def loss(p, batch, args):
     clipped = oldv + j.clip(v - oldv, -0.2, 0.2)
     critic = 0.5 * j.maximum((v - target) ** 2, (clipped - target) ** 2).mean()
     entropy = -(jax.nn.log_softmax(logit) * jax.nn.softmax(logit)).sum(-1).mean()
-    return actor + 0.2 * critic - 0.01 * entropy, (critic, entropy, (ratio - 1 - delta).mean())
+    return actor + 0.2 * critic - args.entropy * entropy, (critic, entropy, (ratio - 1 - delta).mean())
 
 
 def update_dual(lam, visits, rate):
@@ -160,6 +173,7 @@ def train(w, args):
             result, _ = validate(state[0], valkeys, 5.0)
             scores = {k: float(v.mean()) for k, v in result.items()}
             score = scores["collected"] - scores["violation"]
+            score -= args.selection_ride * scores["rides"]
             critic, entropy, kl, novel, vi_loss, price = map(float, stats)
             row = dict(
                 update=i,

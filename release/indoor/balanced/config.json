@@ -1,0 +1,22 @@
+{
+  "command": "train",
+  "batch": 16,
+  "updates": 6000,
+  "every": 80,
+  "validation": 32,
+  "epochs": 3,
+  "lr": 0.00075,
+  "prior": 0.55,
+  "lift": 0.1,
+  "dual": 0.3,
+  "ride_cost": 0.12,
+  "coverage": 0.22,
+  "entropy": 0.007,
+  "selection_ride": 0.0003,
+  "vime": 0.015,
+  "seed": 99,
+  "model": null,
+  "alternative": null,
+  "out": "runs/balanced",
+  "episodes": 128
+}
