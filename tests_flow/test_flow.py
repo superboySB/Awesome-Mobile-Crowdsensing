@@ -53,3 +53,26 @@ def test_calibration_only_needs_observed_prefix():
     np.testing.assert_array_equal(y, again)
     np.testing.assert_array_equal(beta, b)
     assert y.shape == (16, 5, 32, 32, 2) and np.isfinite(y).all()
+
+
+def test_adaptive_anchors_require_prior_and_preserve_attention():
+    import pytest
+
+    tr, _, _ = split(frames("sf"))
+    history = tr[:2, :4]
+    p = initial(3, True)
+    with pytest.raises(ValueError):
+        forecast(p, history)
+    prior = history.mean(1)
+    pred, alpha = forecast(p, history, prior=prior)
+    assert np.isfinite(pred).all() and (pred >= 0).all()
+    np.testing.assert_allclose(alpha.sum(-1), 1.0, atol=1e-6)
+    assert np.max(abs(pred - forecast(p, history, prior=prior, density=True)[0])) > 1e-5
+
+
+def test_sf_rolling_playback_continuity():
+    from pathlib import Path
+
+    from mcs.verify import verify
+
+    verify(Path("showcase"))

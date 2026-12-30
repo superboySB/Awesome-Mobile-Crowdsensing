@@ -43,8 +43,13 @@ def metrics(x, y):
 
 def fit(a, x):
     tr, val, _ = split(x)
+    base = x[: len(x) * 3 // 5]
+    if a.adaptive:
+        # Vary prefix lengths in training. Prefix i ends before the target of window i.
+        means = np.cumsum(base, axis=0) / np.arange(1, len(base) + 1)[:, None, None, None]
+        priors = j.array(means[3 : 3 + len(tr)], j.float32)
     tr = j.array(tr)
-    p = initial(a.seed)
+    p = initial(a.seed, a.adaptive)
     opt = optax.chain(
         optax.clip_by_global_norm(1.0), optax.adamw(optax.cosine_decay_schedule(0.002, a.steps, 0.05))
     )
@@ -53,10 +58,20 @@ def fit(a, x):
     @jax.jit
     def update(state, step):
         k = jax.random.fold_in(jax.random.key(a.seed), step)
-        batch = tr[jax.random.randint(k, (a.batch,), 0, len(tr))]
+        idx = jax.random.randint(k, (a.batch,), 0, len(tr))
+        batch = tr[idx]
+        prior = None
+        if a.adaptive:
+            # Reflect/rotate both axes of history, priors and labels together.
+            combined = j.concatenate((priors[idx, None], batch), axis=1)
+            axes = jax.random.bernoulli(jax.random.fold_in(k, 1), shape=(3, a.batch, 1, 1, 1, 1))
+            combined = j.where(axes[0], combined[:, :, ::-1], combined)
+            combined = j.where(axes[1], combined[:, :, :, ::-1], combined)
+            combined = j.where(axes[2], combined.swapaxes(2, 3), combined)
+            prior, batch = combined[:, 0], combined[:, 1:]
 
         def loss(p):
-            future, _ = forecast(p, batch[:, :4], not a.no_attention)
+            future, _ = forecast(p, batch[:, :4], not a.no_attention, prior, a.density)
             return objective(future, batch[:, 4:])
 
         p, os = state
@@ -64,7 +79,11 @@ def fit(a, x):
         dp, os = opt.update(grad, os, p)
         return (optax.apply_updates(p, dp), os), loss
 
-    check = jax.jit(lambda p: forecast(p, j.array(val[:, :4]), not a.no_attention)[0])
+    check = jax.jit(
+        lambda p: forecast(p, j.array(val[:, :4]), not a.no_attention, j.array(base.mean(0)), a.density)[
+            0
+        ]
+    )
     start = time.perf_counter()
     best = np.inf
     with (a.out / "curve.csv").open("w") as stream:
@@ -94,6 +113,8 @@ def fit(a, x):
             "steps": a.steps,
             "city": a.city,
             "attention": not a.no_attention,
+            "adaptive": a.adaptive,
+            "density": a.density,
             "device": jax.devices()[0].device_kind,
             "batch": a.batch,
             "seconds": elapsed,
@@ -147,12 +168,15 @@ def evaluate(a, x):
     }
     attention = {}
     for name, att in [("attention", True), ("last-hidden", False)]:
-        source = a.models / name
+        source = a.adaptive_checkpoint if att and a.adaptive_checkpoint else a.models / name
         info = json.loads((source / "config.json").read_text())
         if digest(source / "best.npz") != info["sha256"] or info["attention"] != att:
             raise ValueError(name)
-        p = load(source / "best.npz", initial(0))
-        apply = jax.jit(lambda p, h, att=att: forecast(p, h, att))
+        p = load(source / "best.npz", initial(0, info.get("adaptive", False)))
+        adjusted = info.get("density", False)
+        apply = jax.jit(
+            lambda p, h, att=att, density=adjusted: forecast(p, h, att, j.array(base.mean(0)), density)
+        )
         preds, weights = apply(p, j.array(history))
         predictions[name] = np.asarray(preds)
         attention[name] = np.asarray(weights)
@@ -183,9 +207,18 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--models", type=Path, default=Path("experiments/flow"))
     parser.add_argument("--no-attention", action="store_true")
+    parser.add_argument("--adaptive", action="store_true")
+    parser.add_argument("--density", action="store_true")
+    parser.add_argument(
+        "--adaptive-checkpoint",
+        type=Path,
+        help="Override the attention model directory during evaluation",
+    )
     parser.add_argument("--seed", type=int, default=31)
     parser.add_argument("--steps", type=int, default=3000)
     parser.add_argument("--batch", type=int, default=16)
     a = parser.parse_args()
+    if a.density and not a.adaptive:
+        parser.error("--density requires --adaptive")
     a.out.mkdir(parents=True, exist_ok=False)
     (fit if a.command == "train" else evaluate)(a, frames(a.city))

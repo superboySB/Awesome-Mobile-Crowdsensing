@@ -23,7 +23,7 @@ def flows(xy, extent):
     return out
 
 
-def initial(seed):
+def initial(seed, adaptive=False):
     keys = iter(jax.random.split(jax.random.key(seed), 32))
 
     def layer(a, b, k=3):
@@ -32,7 +32,7 @@ def initial(seed):
     def W():
         return jax.nn.initializers.glorot_uniform()(next(keys), (256, 256))
 
-    return {
+    params = {
         "encoder": [layer(2, 8), layer(8, 8), layer(8, 8), layer(8, 8), layer(8, 4, 1)],
         "gates": layer(8, 16),
         "weights": j.stack([W() for _ in range(4)]),
@@ -42,6 +42,9 @@ def initial(seed):
         "bias": j.array(-3.5),
         "skip": j.array(0.2),
     }
+    if adaptive:
+        params["mix"] = j.tile(j.array([0.75, 0.10, 0.10, 0.0, 0.05, 0.0]), (5, 1))
+    return params
 
 
 def conv(x, layer, stride=1, transpose=False):
@@ -61,11 +64,21 @@ def step(p, state, frame):
     return (h, c), h.reshape(len(h), 256)
 
 
-def forecast(p, past, attention=True):
+def forecast(p, past, attention=True, prior=None, density=False):
     h = j.zeros((len(past), 8, 8, 4))
     state, encoded = jax.lax.scan(lambda s, x: step(p, s, x), (h, h), j.swapaxes(past, 0, 1))
 
-    def predict(carry, _):
+    if "mix" in p:
+        if prior is None:
+            raise ValueError("Adaptive forecast needs a training-period prior")
+        avg = past.mean(1)
+        last = past[:, -1]
+        static = j.broadcast_to(prior, last.shape)
+        anchors = j.stack(
+            (static, avg, last, static[..., ::-1], avg[..., ::-1], last[..., ::-1]), axis=-1
+        )
+
+    def predict(carry, horizon):
         state, x = carry
         state, q = step(p, state, x)
         score = j.einsum("bd,tdk,tbk->bt", q, p["weights"], encoded)
@@ -77,10 +90,17 @@ def forecast(p, past, attention=True):
             if i != 4:
                 ctx = jax.nn.silu(ctx)
         # A nonnegative intensity plus a fitted short-term persistence residual.
-        prediction = jax.nn.softplus(ctx + p["bias"]) + jax.nn.sigmoid(p["skip"] - 2) * past.mean(1)
+        if "mix" in p:
+            # Horizon-specific persistence and reversal plus a bounded, signed residual.
+            scale = 0.12 * j.tanh(static + avg + 0.02) if density else 0.12
+            estimate = anchors @ p["mix"][horizon] + scale * j.tanh(ctx)
+            slope = 500.0 if density else 50.0
+            prediction = jax.nn.softplus(slope * estimate) / slope
+        else:
+            prediction = jax.nn.softplus(ctx + p["bias"]) + jax.nn.sigmoid(p["skip"] - 2) * past.mean(1)
         return (state, prediction), (prediction, weights)
 
-    _, (future, alpha) = jax.lax.scan(predict, (state, j.zeros_like(past[:, 0])), None, 5)
+    _, (future, alpha) = jax.lax.scan(predict, (state, j.zeros_like(past[:, 0])), j.arange(5))
     return future.swapaxes(0, 1), alpha.swapaxes(0, 1)
 
 

@@ -1,9 +1,0 @@
-{
-  "device": "NVIDIA RTX PRO 5000 72GB Blackwell",
-  "jax": "0.12.0.1",
-  "compile_s": 4.38289076462388,
-  "train_s": 88.74413988552988,
-  "val_s": 0.36323200538754463,
-  "team_steps": 46080000,
-  "sha256": "05134ad82b4edea05d5bbfba0741646e0fdac321927af068ff00600a4555bfcf"
-}

@@ -1,0 +1,12 @@
+{
+  "seed": 31,
+  "steps": 12000,
+  "city": "sf",
+  "attention": true,
+  "adaptive": true,
+  "density": true,
+  "device": "NVIDIA RTX PRO 5000 72GB Blackwell",
+  "batch": 16,
+  "seconds": 253.23946258053184,
+  "sha256": "a6eae559a7d7eaedb1902130df2bfc01ede70da8629efc135565a1add38dc70f"
+}
