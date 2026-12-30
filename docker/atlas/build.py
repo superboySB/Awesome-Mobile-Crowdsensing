@@ -1,4 +1,4 @@
-"""Build small offline maps. Only the four MCS windows are fetched."""
+"""Build small offline maps. Fetch only the configured MCS windows."""
 
 import argparse
 import gzip

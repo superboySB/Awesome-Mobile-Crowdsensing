@@ -1,0 +1,39 @@
+{
+  "world": {
+    "city": "sf",
+    "mode": "mobile",
+    "horizon": 120,
+    "limit": 0,
+    "drones": 4,
+    "cars": 4,
+    "interval": 30,
+    "road": true,
+    "road_map": 0,
+    "staging": "central",
+    "dispatch": "nearest",
+    "peers": false,
+    "relay": 500.0,
+    "battery": 359640.0,
+    "charging": false,
+    "reserve": false,
+    "radio": "range",
+    "pd": false,
+    "jitter": 0.12,
+    "data_seed": 0,
+    "legacy_grid": false
+  },
+  "train": {
+    "algo": "mabptt",
+    "seed": 73,
+    "batch": 64,
+    "updates": 2000,
+    "validation": 128,
+    "every": 100,
+    "lr": 0.0,
+    "window": 8,
+    "epochs": 3,
+    "minibatches": 4,
+    "team_pg": 8.0
+  },
+  "init_actor_sha256": "9ab1833cef93721d3fe2a9899ae482548c0dfed3c3ba703fa00fb96f495d3260"
+}

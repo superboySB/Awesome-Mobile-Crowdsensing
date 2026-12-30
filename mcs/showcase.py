@@ -43,6 +43,16 @@ def record(out, checkpoint=AGENT, reference=REFERENCE, seed=513401, *, road_map=
 def record_fleet(out, size, seed):
     from .convoy import scenarios
 
+    if size == "sf":
+        methods = [
+            ("MA-BPTT · 路网专训", "release/road-sf/pg8/73/best.npz", "nearest", False),
+            ("MA-BPTT · 市政道路迁移", "release/sf/pg8/31/best.npz", "nearest", False),
+            ("MAPPO · 路网专训", "release/road-sf/mappo/73/best.npz", "nearest", False),
+            ("MAPPO · 市政道路迁移", "release/sf/mappo/31/best.npz", "nearest", False),
+        ]
+        cfg = Config(city="sf", drones=4, cars=4, road=True)
+        return export(out, cfg, methods, seed, "MA-BPTT + PG8 / SF streets")
+
     native = f"release/long/{size}/pg8/73/best.npz"
     transfer = "release/long/4d4c/pg8/73/best.npz"
     mappo = "release/long/6d3c/mappo/73/best.npz"
@@ -110,12 +120,16 @@ if __name__ == "__main__":
     parser.add_argument("--reference", default=REFERENCE)
     parser.add_argument("--road-map", type=int, default=2)
     parser.add_argument("--seed", type=int, default=513401)
-    parser.add_argument("--fleet", choices=["6d3c", "8d8c"])
+    parser.add_argument("--fleet", choices=["6d3c", "8d8c", "sf"])
     parser.add_argument("--out", required=True, type=Path)
     args = vars(parser.parse_args())
     fleet = args.pop("fleet")
     if fleet:
-        if (args["checkpoint"], args["reference"], args["road_map"]) != (AGENT, REFERENCE, 2):
+        if (args["checkpoint"], args["reference"], args["road_map"]) != (
+            AGENT,
+            REFERENCE,
+            2,
+        ):
             parser.error("--fleet uses fixed maps and policies")
         record_fleet(args["out"], fleet, args["seed"])
     else:

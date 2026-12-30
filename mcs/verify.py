@@ -1,7 +1,6 @@
 """Check checkpoint identities, selection, decision budgets and raw paired results."""
 
 import csv
-import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -68,6 +67,27 @@ def verify(root):
         folder = model.parent
         timing = json.loads((folder / "timing.json").read_text())
         cfg = json.loads((folder / "config.json").read_text())
+        if folder.is_relative_to(root / "road-sf"):
+            from .learn import Train
+            from .world import Config
+
+            method = folder.parent.name
+            pg = method == "pg8"
+            expected = Train(
+                algo="mabptt" if pg else "mappo",
+                seed=73,
+                batch=64,
+                updates=2000,
+                every=100,
+                validation=128,
+                team_pg=8.0 if pg else 0.0,
+            )
+            if (
+                Config(**cfg["world"]) != Config(city="sf", road=True, drones=4, cars=4)
+                or Train(**cfg["train"]) != expected
+                or cfg["init_actor_sha256"] != digest(root / "sf" / method / "31/best.npz")
+            ):
+                raise ValueError(f"Invalid street transfer in {folder}")
         if folder.is_relative_to(root / "long"):
             verify_training(folder.relative_to(root / "long"), cfg)
             if timing["sha256"] in hashes:
@@ -162,49 +182,74 @@ def verify(root):
                 np.testing.assert_allclose(recorded[field][statistic], value, atol=1e-9)
     if referenced != hashes or not models or not reports:
         raise ValueError("Report / actor mismatch")
-    print(
-        f"Verified {len(models)} selected actors, {total:,} team steps and {len(reports)} paired reports."
-    )
+    print(f"Verified {len(models)} selected actors, {total:,} team steps and {len(reports)} paired reports.")
+
+
+def verify_moves(trace, cfg):
+    """Reconstruct legal car positions from published actions, without rerunning JAX."""
+    from .data import load_scene
+
+    scene = load_scene(cfg.city, road_map=cfg.road_map)
+    positions = scene.nodes.tolist()
+    steps = 0
+    for method in trace["methods"]:
+        name = method["name"]
+        if method["checkpoint"] and digest(method["checkpoint"]) != method["sha256"]:
+            raise ValueError(f"Wrong model for {name}")
+        initial = trace["frames"][0][name]["xy_m"][cfg.drones :]
+        nodes = [[i for i, xy in enumerate(positions) if xy == pt] for pt in initial]
+        if not all(nodes) or len(nodes) != cfg.cars:
+            raise ValueError(f"Invalid road start for {name}")
+        for row in trace["frames"][1:]:
+            cars = row[name]["xy_m"][cfg.drones :]
+            actions = row[name]["action"][cfg.drones :]
+            for i, (pt, act) in enumerate(zip(cars, actions, strict=True)):
+                if act not in range(9):
+                    raise ValueError(f"Bad action at step {row['t']}")
+                allowed = scene.neighbors[nodes[i], act]
+                nodes[i] = [j for j in allowed if positions[j] == pt]
+                if not nodes[i]:
+                    raise ValueError(f"{name} car {i} left the road at step {row['t']}")
+                steps += 1
+            if len(cars) != cfg.cars:
+                raise ValueError(f"Missing car at step {row['t']}")
+    return steps
 
 
 def verify_replays():
+    from . import atlas
     from .recording import check_distinct, inspect
     from .world import Config
 
-    entries = [inspect(Path("."), "jax")]
-    for size in ("6d3c", "8d8c"):
-        media = Path("showcase") / size
+    entries = []
+    moves = 0
+    for size in (None, "6d3c", "8d8c", "sf"):
+        media = Path("showcase") / (size or "")
         trace = json.loads((media / "trace.json").read_text())
         info = json.loads((media / "recording.json").read_text())
-        cfg = convoy.scenarios()[f"{size}-nearest"]
+        if size == "sf":
+            cfg = Config(city="sf", drones=4, cars=4, road=True)
+            checkpoint = "release/road-sf/pg8/73/best.npz"
+        elif size is None:
+            cfg = replace(convoy.scenarios()["160kj-reserve"], staging="coverage", road_map=2)
+            checkpoint = "release/long/4d4c/relay/73/best.npz"
+        else:
+            cfg = convoy.scenarios()[f"{size}-nearest"]
+            checkpoint = f"release/long/{size}/pg8/73/best.npz"
         if (
             Config(**trace["world"]) != cfg
-            or info["branch"] != trace["branch"]
-            or info["branch"] != "jax"
-            or info["algorithm"] != trace["algorithm"]
-            or trace["checkpoint"] != f"release/long/{size}/pg8/73/best.npz"
-            or trace["sha256"] != info["checkpoint_sha256"]
-            or trace["sha256"] != digest(trace["checkpoint"])
+            or trace["checkpoint"] != checkpoint
             or info["ticks"] != [f["t"] for f in trace["frames"]]
+            or info["ticks"] != list(range(cfg.horizon + 1))
             or info["unique_screens"] != cfg.horizon + 1
+            or atlas.data_uri(cfg.city) not in (media / "replay.html").read_text()
         ):
-            raise ValueError(f"Fleet recording mismatch: {size}")
-        for method in trace["methods"]:
-            if digest(method["checkpoint"]) != method["sha256"]:
-                raise ValueError(f"Wrong model for {size} / {method['name']}")
-        for kind, file in (
-            ("trace", "trace.json"),
-            ("html", "replay.html"),
-            ("video", "replay.mp4"),
-            ("poster", "poster.jpg"),
-        ):
-            if digest(media / file) != info[f"{kind}_sha256"]:
-                raise ValueError(media / file)
-
-        frames = hashlib.sha256(json.dumps(trace["frames"], sort_keys=True, allow_nan=False).encode())
-        entries.append(dict(info, branch=size, frames_sha256=frames.hexdigest()))
+            raise ValueError(f"Fleet recording mismatch: {media}")
+        moves += verify_moves(trace, cfg)
+        item = inspect(Path("."), "jax", variant=size)
+        entries.append(dict(item, branch=size or "4d4c"))
     check_distinct(entries)
-    print("Verified three distinct fleet recordings with 121 frames each.")
+    print(f"Verified four distinct fleet recordings with 121 frames each and {moves:,} car actions.")
 
 
 if __name__ == "__main__":

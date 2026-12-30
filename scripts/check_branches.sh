@@ -18,7 +18,9 @@ check_snapshot() {
   git archive --format=tar "$revision" | tar -x -C "$directory"
   # The simulator and learner must agree with the base. Task policies, task
   # data and their recordings are checked separately below.
-  for file in mcs/{__main__,data,deployment,episode,learn,mixed,policy,radio,recording,replay,report,rllib_env,train,world}.py; do
+  for file in mcs/{__main__,atlas,tracks,data,deployment,episode,learn,mixed,policy,radio,recording,replay,report,rllib_env,train,world}.py \
+      mcs/maps/* datasets/Sanfrancisco/{build_streets.py,streets.csv.gz,streets.npz} \
+      docker/atlas/{Dockerfile,build.py} scripts/build_atlas.sh docs/{maps,sf-roads}.md; do
     cmp "$file" "$directory/$file"
   done
   (
@@ -34,6 +36,12 @@ check_snapshot() {
     read -r -a paths <<< "$suite"
     ./mcs-docker -m pytest -q -p no:cacheprovider "${paths[@]}"
     ./mcs-docker -m mcs.verify
+    if [[ $branch == jax-drl-ucs-aoi-threshold ]]; then
+      ./replay-task --city sf runs/replay-sf
+      ./mcs-docker -m mcs.verify --city sf
+      ./mcs-docker -m mcs.recording "$branch" --variant sf \
+        --regenerated runs/replay-sf >runs/recording-sf.json
+    fi
     ./replay-task runs/replay-check
     ./mcs-docker -m mcs.recording "$branch" --regenerated runs/replay-check >runs/recording-check.json
   ) </dev/null

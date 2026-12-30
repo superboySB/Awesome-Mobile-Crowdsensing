@@ -21,7 +21,7 @@ def gallery_markdown(entries):
         ),
         "",
         (
-            "[实验结果和限制](../README.md#6-相关复现) · [模型和回放校验值](recordings.json) · "
+            "[地图与轨迹](maps.md) · [实验结果和限制](../README.md#6-相关复现) · [模型和回放校验值](recordings.json) · "
             "[上游代码与数据来源](bit-mcs.md)"
         ),
         "",
@@ -39,6 +39,11 @@ def gallery_markdown(entries):
                 f"{item['frames']} 帧 · [MP4]({media}/replay.mp4) · [HTML]({media}/replay.html)"
                 f" · [轨迹]({media}/trace.json) · [模型]({head}/{item['checkpoint']})"
             )
+            if "sf" in item:
+                actions[-1] += (
+                    f"<br>旧金山 · [MP4]({media}/sf/replay.mp4) · [HTML]({media}/sf/replay.html)"
+                    f" · [轨迹]({media}/sf/trace.json)"
+                )
         rows.extend([" | ".join(titles), "--- | ---", " | ".join(pictures), " | ".join(actions), ""])
     return "\n".join(rows)
 
@@ -49,11 +54,12 @@ def gallery(root, folders, entries):
         name = escape(item["branch"])
         task = escape(item["algorithm"])
         path = quote(directory) + "/showcase"
+        extra = f' · <a href="{path}/sf/replay.html">旧金山</a>' if "sf" in item else ""
         cards.append(f"""<article>
 <a href="{path}/replay.html"><img loading="lazy" src="{path}/poster.jpg" alt="{task}"></a>
 <h2>{name}</h2><p>{task} · {item["frames"]} 帧</p>
 <a href="{path}/replay.html">交互回放</a> · <a href="{path}/replay.mp4">MP4</a> ·
-<a href="{path}/trace.json">原始记录</a>
+<a href="{path}/trace.json">原始记录</a>{extra}
 </article>""")
     (root / "index.html").write_text(
         """<!doctype html>
@@ -90,10 +96,15 @@ def main():
         data = json.loads((args.root / name / "runs" / "recording-check.json").read_text())
         if data["branch"] != name:
             raise ValueError(name)
+        if name == "jax-drl-ucs-aoi-threshold":
+            extra = json.loads((args.root / name / "runs" / "recording-sf.json").read_text())
+            if extra["branch"] != name:
+                raise ValueError(name)
+            data["sf"] = extra
         entries.append(dict(data, commit=commit))
     if not entries:
         raise ValueError("No recording checked")
-    check_distinct(entries)
+    check_distinct(entries + [entry["sf"] for entry in entries if "sf" in entry])
     if args.export:
         (args.root / "recordings.json").write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n")
         if args.branch == "all":
