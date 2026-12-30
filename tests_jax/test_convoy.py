@@ -114,3 +114,23 @@ def test_battery_accounting_includes_actual_charge_and_holds():
     assert (states.energy <= w.c.battery).all()
     assert stats["depleted"] == (states.energy[-1] <= 0).sum()
     assert (step["recharged"] >= 0).all()
+
+
+def test_peer_feature_excludes_self_and_records_version(tmp_path):
+    from mcs.train import load, save
+
+    w = World(Config(drones=2, cars=0, limit=5, interval=0, peers=True))
+    legacy = World(Config(drones=2, cars=0, limit=5, interval=0))
+    state = w.reset(jax.random.key(31))._replace(pos=j.array([[1000.0, 1000.0], [1400.0, 1000.0]]))
+    options = w.options(state)
+    corrected = policy.observe(w, state, options)
+    original = policy.observe(legacy, state, options)
+    assert float(original[0, 0, 6]) < 1e-5
+    assert float(corrected[0, 0, 6]) == pytest.approx(1.0)
+    assert float(corrected[0, 1, 6]) == pytest.approx(130 / 400)
+    np.testing.assert_allclose(j.delete(corrected, 6, -1), j.delete(original, 6, -1))
+    checkpoint = tmp_path / "actor.npz"
+    save(checkpoint, policy.actor(1), peers=True)
+    load(checkpoint, peers=True)
+    with pytest.raises(ValueError, match="Peer feature"):
+        load(checkpoint, peers=False)
