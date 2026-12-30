@@ -47,18 +47,46 @@ def logp(beta, logits, y, a):
     return j.concatenate((logj.sum(-1), cat), -1)
 
 
-def execute(m, p, key, method, shifted=True, eoi=True, trace=False):
+def utility(s, t, failures):
+    """Realized service with idle energy reserved for unfinished slots."""
+    idle = w.consumption(0.0) / w.BUDGET
+    projected = s._replace(cost=s.cost + (w.STEPS - t) * idle)
+    return w.measures(projected, failures, 0.0)[4]
+
+
+def beta_draw(key, shape):
+    """Parallel Marsaglia–Tsang proposals, using both shape parameters > 1.
+
+    A rejection loop inside 100 recurrent slots synchronizes the host on
+    every iteration. Evaluate 12 proposals together and take the first
+    accepted one. Fail visibly on exhaustion rather than returning the mean.
+    """
+    kn, ku = jax.random.split(key)
+    d = shape[..., None] - 1 / 3
+    z = jax.random.normal(kn, shape.shape + (12,))
+    u = jax.random.uniform(ku, z.shape)
+    v = (1 + z / j.sqrt(9 * d)) ** 3
+    test = (v > 0) & (j.log(u) < 0.5 * z * z + d * (1 - v + j.log(j.maximum(v, 1e-20))))
+    gamma = j.take_along_axis(d * v, j.argmax(test, -1)[..., None], -1)[..., 0]
+    gamma = j.where(test.any(-1), gamma, j.nan)
+    a, b = j.split(gamma, 2, -1)
+    return a / (a + b)
+
+
+def execute(m, p, key, method, shifted=True, eoi=True, trace=False, team_gain=0.0, events=False):
     initkey, actkey = jax.random.split(key)
     state = w.reset(m, initkey, shifted)
 
-    def tick(s, item):
+    def tick(carry, item):
+        s, failures, prior_eff = carry
         t, key = item
         x, roads, prior, aim = w.features(m, s, t)
         beta, logits, values, identity, _ = model(p, x, roads, prior)
         a, b = j.split(beta, 2, -1)
         k1, k2 = jax.random.split(key)
         if method == "train":
-            y = j.clip(jax.random.beta(k1, a, b), 1e-5, 1 - 1e-5)
+            sample = beta_draw(k1, beta) if team_gain else jax.random.beta(k1, a, b)
+            y = j.clip(sample, 1e-5, 1 - 1e-5)
             choice = jax.random.categorical(k2, logits)
         else:
             y = a / (a + b)
@@ -71,7 +99,14 @@ def execute(m, p, key, method, shifted=True, eoi=True, trace=False):
             choice = jax.random.categorical(k2, j.where(prior < -1e5, -1e6, 0.0))
         heading = j.arctan2(aim[:2, 1], aim[:2, 0]) + 2 * j.pi * (y[:, 0] - 0.5)
         delta = 200 * y[:, 1, None] * j.stack((j.cos(heading), j.sin(heading)), 1)
-        nxt, reward, bad, relay = w.step(m, s, t, delta, choice)
+        nxt, reward, bad, relay = w.step(m, s, t, delta, choice, events)
+        failures += bad.sum()
+        if team_gain:
+            # Potential differences telescope to the terminal metric before
+            # discounting. Only the training critic and advantages receive it.
+            current = utility(nxt, t + 1, failures)
+            reward += team_gain * (current - prior_eff)
+            prior_eff = current
         row = None
         if method == "train":
             intrinsic = j.diag(jax.nn.softmax(identity))
@@ -82,10 +117,10 @@ def execute(m, p, key, method, shifted=True, eoi=True, trace=False):
             row = (x, roads, prior, y, choice, logp(beta, logits, y, choice), values, r)
         if trace:
             row = (nxt.pos, relay, nxt.load, nxt.last, nxt.node)
-        return nxt, (bad.sum(), nxt.last[:2].sum(), row)
+        return (nxt, failures, prior_eff), (bad.sum(), nxt.last[:2].sum(), row)
 
-    state, (bad, air, rows) = jax.lax.scan(
-        tick, state, (j.arange(w.STEPS), jax.random.split(actkey, w.STEPS))
+    (state, _, _), (bad, air, rows) = jax.lax.scan(
+        tick, (state, j.array(0.0), j.array(0.0)), (j.arange(w.STEPS), jax.random.split(actkey, w.STEPS))
     )
     return w.measures(state, bad.sum(), air.sum()), rows
 
@@ -127,7 +162,7 @@ def meta_step(p, data, adv, angles):
     return j.clip(angles + 0.08 * jax.grad(alignment)(angles), -4, 4)
 
 
-def build(m, seed, worlds, updates, eoi, hcopo):
+def build(m, seed, worlds, updates, eoi, hcopo, team_gain=0.0):
     p = init(seed)
     opt = optax.chain(
         optax.clip_by_global_norm(1.0),
@@ -138,7 +173,7 @@ def build(m, seed, worlds, updates, eoi, hcopo):
     def update(state, key):
         p, os, angles = state
         k1, k2 = jax.random.split(key)
-        _, data = jax.vmap(lambda k: execute(m, p, k, "train", eoi=eoi), out_axes=1)(
+        _, data = jax.vmap(lambda k: execute(m, p, k, "train", eoi=eoi, team_gain=team_gain), out_axes=1)(
             jax.random.split(k1, worlds)
         )
         *samples, v, r = data

@@ -1,0 +1,15 @@
+{
+  "city": "NCSU",
+  "seed": 31,
+  "worlds": 64,
+  "updates": 2400,
+  "actions": 20,
+  "moving": false,
+  "eoi": true,
+  "hcopo": true,
+  "team_gain": 0.025,
+  "device": "NVIDIA RTX PRO 5000 72GB Blackwell",
+  "seconds": 209.57814195938408,
+  "team_steps": 15360000,
+  "sha256": "41f721c1f70daf61e556d703177b6899872b75b775232598a0960c0e28ba3825"
+}

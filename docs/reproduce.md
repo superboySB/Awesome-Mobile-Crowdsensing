@@ -1,5 +1,49 @@
 # h/i-MADRL · 双机双车在真实校园路网协同采集
 
+[任务首页](../README.md) · [实测离线回放](../showcase/replay.html) · [逐步记录](../showcase/trace.json)
+
+## 从能效增量学习空地协作
+
+```bash
+./mcs-docker build
+./hi-fetch
+BACKEND=gpu ./mcs-docker build
+export BACKEND=gpu GPU=0
+for city in NCSU purdue; do
+  ./mcs-docker -m hi train --city "$city" --updates 2400 \
+    --team-gain 0.025 --out "runs/$city/gain"
+  for group in static moving; do
+    opts=()
+    if [[ $group == moving ]]; then opts+=(--moving); fi
+    ./mcs-docker -m hi test --city "$city" "${opts[@]}" --out "runs/$city/$group" \
+      --policies "full=experiments/hi/$city/full/best.npz" "gain=runs/$city/gain/best.npz"
+    ./mcs-docker -m hi.view "runs/$city/$group"
+  done
+done
+unset BACKEND GPU
+./replay-task
+./mcs-docker -m mcs.verify --infer
+```
+
+复测发布权重时跳过训练，将 `gain=runs/$city/gain/best.npz` 换成 `gain=experiments/hi/$city/gain/best.npz`。训练和批量测试使用 RTX PRO 5000。两张地图各训练 2,400 轮，每轮 64 局 × 100 步，合计新增 3,072 万团队时隙。训练仍只见固定需求点。共享同一组 128 个扰动初始数据量做配对评测，`full` 是已发布的 1,000 轮 h-CoPO + i-EOI，`gain` 是本次长训。两个方法都在同一次测试中推理。下表是平均能效，越大越好。
+
+|场景|贪心|原完整模型|增量模型|增量减原模型 ± 配对标准误|增量模型采集率|
+|---|---:|---:|---:|---:|---:|
+|[NCSU 固定](../experiments/hi/NCSU/gain/static/results.json)|4.82|8.34|8.28|−0.058 ± 0.023|84.56%|
+|[NCSU 移动](../experiments/hi/NCSU/gain/moving/results.json)|5.74|6.08|8.22|+2.139 ± 0.113|95.59%|
+|[Purdue 固定](../experiments/hi/purdue/gain/static/results.json)|5.90|10.41|11.67|+1.258 ± 0.021|93.96%|
+|[Purdue 移动](../experiments/hi/purdue/gain/moving/results.json)|8.02|12.26|10.33|−1.930 ± 0.019|95.71%|
+
+增量模型提高了 NCSU 的移动用户能效和 Purdue 的固定点能效，在另两种场景落后于原模型。未按测试集切换两个模型。每城一个训练种子，配对标准误只反映初始数据量的随机变化。用 Bash 运行 `./mcs-docker -m hi.paired experiments/hi/{NCSU,purdue}/gain/{static,moving}` 即可核对差值和标准误。
+
+原任务奖励以各机各车链路信用为主。训练新增 `0.025 × (U[t+1] − U[t])`，其中 U 是以当前成功率、公平性、累计失败次数计算的团队能效，分母在累计实际耗电上加未完成时隙的悬停电量。该项只用于训练。U 在空载初始状态是 0，末时隙等于任务的真实团队能效，因此未打折的增量求和有明确物理意义。实际 PPO 保持折扣 0.97。验证选模和测试仍使用原始指标。
+
+[训练与采样](../hi/ppo.py)的另一改动针对 GPU 上 Beta 采样的循环等待。最先用原生随机采样时，NCSU 到 25 轮耗时 131.5 秒，留下[中断记录](../experiments/hi/NCSU/gain/rejection-sampler.csv)。新版在两参数均大于 1 时并行产生 12 个 Marsaglia–Tsang Gamma 候选，取首个接受值，两组独立 Gamma 的比值给出 Beta。若 12 次均拒绝会触发非有限值检查。测试核对了样本均值及方差。随机数消耗顺序变化，不能把前后差值只归因于奖励。两个训练预算也不同。
+
+`./replay-task` 使用 CPU 读取 NCSU 的 `gain` 权重，按原始 100 点需求、种子 9832 逐步推理。两辆车的路段按 GraphML 转弯几何和最短路重建。菱形是飞机，方形是车辆，黑色虚线为中继分配，彩色虚线是实际成功采集。每帧 `links` 三元组是设备、采集点和成功量。校验器核对各点和各设备的数据守恒、轨迹起止节点、能效模型哈希与网页内容。未提交原始移动用户 CSV。运行上面的 `--moving` 与 `hi.view` 可离线查看真实移动实验。
+
+## 原始重建与对照
+
 [上游快照](https://github.com/BIT-MCS/hi-MADRL/tree/dc07fcf6691cec271c7db9b0311433de70756a22)同时提供聚类点和移动用户。核对 `runs/pretrained_output_*/params.json` 与 `BaseRoadmapEnv._movement` 后，主实验采用各校固定的 100 个聚类点。移动用户作为额外的零样本迁移实验。采用 JAX 重新实现混合动作 PPO、i-EOI、h-CoPO、NOMA 中继和有向路网，训练 8 组各 640 万团队时隙。
 
 ## 从发布权重开始

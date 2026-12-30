@@ -53,7 +53,7 @@ def capacity(u_source, u_interfere, hop, c_source):
     return j.minimum(first, second), direct
 
 
-def transmit(pos, points, load):
+def transmit(pos, points, load, events=False):
     # Index requests in the same order as the legacy nested (UAV, channel, link) loop.
     d = distance(pos[:, None] - points)
     air = j.sqrt(d[:2] ** 2 + 2500)
@@ -80,17 +80,20 @@ def transmit(pos, points, load):
     def sum_agents(values):
         return j.zeros(4).at[agent].add(values.astype(j.float32))
 
-    return left, sum_agents(success), sum_agents(j.where(ok, attempt, -attempt)), sum_agents(~ok), relay
+    detail = (relay, agent, pid, success) if events else relay
+    return left, sum_agents(success), sum_agents(j.where(ok, attempt, -attempt)), sum_agents(~ok), detail
 
 
-def step(m, s, t, delta, choice):
+def step(m, s, t, delta, choice, events=False):
     proposed = s.pos[:2] + delta
     pos = j.where(((proposed >= 0) & (proposed <= m.bounds)).all(-1, keepdims=True), proposed, s.pos[:2])
     node = m.dest[s.node, choice]
     dr = j.linalg.norm(pos - s.pos[:2], axis=-1)
     energy = consumption(j.concatenate((dr, m.length[s.node, choice])) / 10)
     pos = j.concatenate((pos, m.nodes[node]))
-    left, good, credit, bad, relay = transmit(pos, m.points[j.minimum(t + 1, len(m.points) - 1)], s.load)
+    left, good, credit, bad, relay = transmit(
+        pos, m.points[j.minimum(t + 1, len(m.points) - 1)], s.load, events
+    )
     cost = energy / BUDGET
     reward = credit / s.initial.sum() - 0.5 * cost
     return State(pos, node, left, s.initial, s.cost + cost, good), reward, bad, relay

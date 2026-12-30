@@ -20,7 +20,7 @@ def evaluate(m, method, seed, n):
 
 def fit(a, m):
     start = time.perf_counter()
-    s, update = ppo.build(m, a.seed, a.worlds, a.updates, not a.no_eoi, not a.no_copo)
+    s, update = ppo.build(m, a.seed, a.worlds, a.updates, not a.no_eoi, not a.no_copo, a.team_gain)
     check = evaluate(m, "policy", 7331, 32)
     best = -np.inf
     with (a.out / "validation.csv").open("w") as stream:
@@ -62,6 +62,7 @@ def fit(a, m):
             "moving": a.moving,
             "eoi": not a.no_eoi,
             "hcopo": not a.no_copo,
+            "team_gain": a.team_gain,
             "device": jax.devices()[0].device_kind,
             "seconds": elapsed,
             "team_steps": a.updates * a.worlds * 100,
@@ -122,6 +123,9 @@ if __name__ == "__main__":
     parser.add_argument("--actions", type=int, choices=[10, 20], default=20)
     parser.add_argument("--seed", type=int, default=31)
     parser.add_argument("--updates", type=int, default=1000)
+    parser.add_argument(
+        "--team-gain", type=float, default=0.0, help="Weight the difference in projected team efficiency"
+    )
     parser.add_argument("--policies", nargs="+", default=[])
     a = parser.parse_args()
     m = maps.read(a.city, a.moving, a.actions)
