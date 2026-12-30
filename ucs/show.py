@@ -18,8 +18,12 @@ FLEET = ["#007e71", "#276bc0", "#c88700"]
 
 
 def record():
-    w = City("bj")
-    p = load(CHECKPOINT, model.init(w, 0, True)[0])
+    return sample("bj", CHECKPOINT)
+
+
+def sample(city, checkpoint):
+    w = City(city)
+    p = load(checkpoint, model.init(w, 0, True)[0])
     stats, tape = jax.device_get(jax.jit(learn.evaluate(w, trace=True))(p, learn.keys(SEED, 1)[0], 0.0))
     rows = report.record(w, tape)
     arrivals = np.asarray(w.arrived).sum(1)
@@ -32,7 +36,7 @@ def record():
             dict(step=t, seconds=t * 20, packets=delivered, arrived=int(arrivals[t - 1]) if t else 0, **row)
         )
     return {
-        "city": "Beijing",
+        "city": {"bj": "Beijing", "sf": "San Francisco"}[city],
         "trial": 0,
         "frames": frames,
         "metrics": {k: float(v) for k, v in stats.items()},

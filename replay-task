@@ -1,14 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if (( $# > 1 )); then echo 'Usage: ./replay-task [output-directory]' >&2; exit 2; fi
-dest=${1:-runs/replay-check}
+usage() { echo 'Usage: ./replay-task [--city bj|sf] [output-directory]' >&2; exit 2; }
+city=bj
+if [[ ${1:-} == --city ]]; then
+    (( $# >= 2 )) || usage
+    city=$2
+    shift 2
+fi
+if (( $# > 1 )) || [[ ${1:-} == -* ]]; then usage; fi
+case $city in
+    bj) dest=${1:-runs/replay-check} ;;
+    sf) dest=${1:-runs/replay-sf} ;;
+    *) usage ;;
+esac
 [[ $dest == /* ]] || dest="$PWD/$dest"
 cd "$(dirname "$0")"
 ./threshold fetch
 mkdir -p runs
 scratch=$(mktemp -d runs/replay.XXXXXXXX)
 trap 'rm -rf -- "$scratch"' EXIT
-./mcs-docker -c 'from mcs.player import export; from ucs import show; import sys; export(show,sys.argv[1])' "$scratch"
+./mcs-docker -c '
+import sys
+from mcs.player import export
+if sys.argv[2] == "sf":
+    from ucs import sf as show
+else:
+    from ucs import show
+export(show, sys.argv[1])
+' "$scratch" "$city"
 mkdir -p -- "$dest"
 cp -- "$scratch"/{trace.json,preview.svg,replay.html} "$dest/"
 echo "Replay saved to $dest/replay.html"

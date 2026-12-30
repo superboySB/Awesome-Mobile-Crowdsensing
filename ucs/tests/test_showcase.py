@@ -38,3 +38,43 @@ def test_independent_clock_diagnostic():
     np.testing.assert_allclose(
         rows, [[59, 104, 0, 19.349, 2, 7.5], [128, 71, 0, 19.029, 2, 7.5]], atol=0.002
     )
+
+
+def test_sf_reference_and_metric_views():
+    import csv
+    import json
+    import xml.etree.ElementTree as ET
+
+    from mcs.atlas import CREDIT, covers
+    from ucs import sf
+    from ucs.data import files
+
+    root = Path("showcase/sf")
+    verify(root, city="sf")
+    data = json.loads((root / "trace.json").read_text())
+    assert covers("sf", data["geo"]["bounds"])
+    assert data["geo"]["type"] == "normalized-reference"
+    raw = (files("sf") / "poi_location.npy").read_bytes()
+    assert raw == Path("datasets/Sanfrancisco/poi_location.npy").read_bytes()
+    with Path("release/deadline/sf/episodes.csv").open() as f:
+        row = next(
+            r
+            for r in csv.DictReader(f)
+            if (r["group"], r["trial"], r["policy"]) == ("nominal", "0", "trained")
+        )
+    for metric, value in data["metrics"].items():
+        np.testing.assert_allclose(float(row[metric]), value, atol=1e-6)
+    for local in [False, True]:
+        x, y, width, height = sf.bounds(data, local)
+        sx, sy = data["extent"] if local else data["geo"]["metres"]
+        np.testing.assert_allclose(width / height, sx / sy)
+        project = sf.coords(data, local)
+        np.testing.assert_allclose(project((0, 0)), (x, y + height if local else y))
+        np.testing.assert_allclose(
+            project(data["extent"]), (x + width, y if local else y + height)
+        )
+    svg = ET.parse(root / "preview.svg")
+    labels = list(svg.iter("{http://www.w3.org/2000/svg}text"))
+    assert all(float(t.get("font-size")) <= 48 for t in labels)
+    assert CREDIT in [t.text for t in labels]
+    assert any("非实测 GPS" in t.text for t in labels)

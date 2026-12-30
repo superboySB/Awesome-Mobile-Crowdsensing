@@ -10,6 +10,19 @@
 
 图为北京测试样本 0 的第 156 步。红点是超时队列，虚线是这一步成功传输的链路。使用 [截止期感知 GTrXL 权重](release/deadline/bj/best.npz) 的 CPU 配对测试中，北京主分数由 29.51 降至 **28.68**，旧金山由 31.26 降至 **30.23**。两城每种策略各 128 局，主分数越低越好。旧金山超时率略有上升。
 
+## 旧金山的地图参照和局部仿真坐标
+
+[![旧金山第 164 步的归一化地理参照、收包量和超时队列](showcase/sf/preview.svg)](showcase/sf/replay.html)
+
+[下载旧金山交互回放](showcase/sf/replay.html) · [逐帧数据](showcase/sf/trace.json) · [旧金山权重](release/deadline/sf/best.npz) · [配对测试逐局结果](release/deadline/sf/episodes.csv)
+
+图为旧金山标准起点第 0 局第 164 步。3 架无人机本步成功传输 104 包，还有 18 个队列超时。这一局最终加权 AoI-bar 为 **28.85**，收包率为 **93.45%**。时间轴保留初始状态和全部 240 步。下载 HTML 离线打开，可拖动平移、滚轮缩放、切换禁飞区与采集图层。用坐标系下拉菜单比较同一时刻的两种视图。
+
+- **UCS 局部等比坐标**保持[上游仿真配置](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold/blob/ca57bb8b50c417a14634fad6aaf992cf07aa5ab2/DRL_UCS_AoI/adept/env/env_ucs/util/Sanfrancisco/env_config.py)的 6,680 × 4,491 米，原点在左下，Y 向上。飞行、避障、无线速率和 FIFO 服务均使用这个空间。核查距离请切到此视图。
+- **旧金山归一化地理参照**采用[项目旧版地理窗口](datasets/Sanfrancisco/env_config.py#L41-L70)，西南角 (−122.4620°, 37.7441°)，东北角 (−122.3829°, 37.8137°)。按[静态点位约定](mcs/data.py)将 X、Y 分别除以场景宽高，水平从西向东、垂直从北向南映射到底图。底图范围约 6,951 × 7,734 米，长宽比与仿真不同。比例尺和经纬度只描述底图。
+
+**地理参照没有实测 GPS 精度。** [251 个归一化点位](datasets/Sanfrancisco/poi_location.npy)与固定版本 UCS 数据逐字节相同，[旧配置](datasets/Sanfrancisco/old_env_config.py)也保留原场景大小。它们没有给出点位的逐点经纬度。个别点会映射到水面，紫色区域仅表示仿真障碍。北京源数据缺少可核实的经纬度范围，继续使用原局部坐标。两城由 NumPy 读取到达表与固定点位，JAX 逐步推理，[回放](ucs/sf.py)用 SVG 绘制轨迹并嵌入 [OpenFreeMap 底图](mcs/maps/index.json)，无需 MovingPandas 或在线地图服务。
+
 ## 在 Docker 中复算回放
 
 需要 Git 和可用的 Docker。直接下载 HTML 在浏览器打开即可离线播放，拖动时间轴可以检查每一步。以下命令从已发布的权重实际运行策略，默认使用 CPU。首次重建会通过容器下载并校验固定版本的上游输入。已有缓存时直接校验复用。
@@ -20,10 +33,12 @@ cd Awesome-Mobile-Crowdsensing
 ./mcs-docker build
 ./replay-task
 ./mcs-docker -m mcs.verify
+./replay-task --city sf
+./mcs-docker -m mcs.verify --city sf --infer
 ./mcs-docker -m pytest -q -p no:cacheprovider ucs/tests
 ```
 
-默认输出在 `runs/replay-check/`。可用 `./replay-task 目录` 指定其他位置，同名的 `replay.html`、`trace.json`、`preview.svg` 会被覆盖。`mcs.verify` 校验本任务发布权重的 SHA-256、事件与指标、网页和预览。`./mcs-docker -m mcs.verify --infer` 还会重新推理并严格比较整条轨迹。不同处理器的浮点差异可能影响决策。
+默认北京输出在 `runs/replay-check/`，旧金山输出在 `runs/replay-sf/`。可在 `./replay-task` 或 `./replay-task --city sf` 之后追加输出目录，同名的 `replay.html`、`trace.json`、`preview.svg` 会被覆盖。`mcs.verify` 校验对应城市发布权重的 SHA-256、事件与指标、网页和预览。`--infer` 还会重新推理并严格比较整条轨迹。不同处理器的浮点差异可能影响决策。
 
 ## 重新训练
 

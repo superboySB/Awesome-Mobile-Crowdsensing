@@ -4,13 +4,17 @@ import argparse
 import json
 from pathlib import Path
 
-from ucs import show
-
 from .train import digest
 
 
-def verify(root=Path("showcase"), infer=False):
-    root = Path(root)
+def verify(root=None, infer=False, city="bj"):
+    if city == "bj":
+        from ucs import show
+    elif city == "sf":
+        from ucs import sf as show
+    else:
+        raise ValueError(f"Unknown UCS city {city}")
+    root = Path(root) if root is not None else Path("showcase" if city == "bj" else "showcase/sf")
     data = json.loads((root / "trace.json").read_text())
     expected = {
         "branch": show.BRANCH,
@@ -40,7 +44,8 @@ def verify(root=Path("showcase"), infer=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("root", nargs="?", default="showcase")
+    parser.add_argument("root", nargs="?")
+    parser.add_argument("--city", choices=("bj", "sf"), default="bj")
     parser.add_argument(
         "--infer", action="store_true", help="Re-run the published checkpoint using local inputs"
     )
