@@ -27,3 +27,14 @@ def test_deadline_features_are_local_and_backward_compatible():
     np.testing.assert_allclose(obs[1][0], model.observe(city, hidden, True)[1][0])
     logits, _, _ = model.policy(model.init(city, 0, True)[0], obs, model.memory())
     assert j.isfinite(logits).all()
+
+
+def test_independent_clock_diagnostic():
+    import json
+
+    from ucs.timeline import inversions
+
+    rows = inversions(json.loads(Path("showcase/trace.json").read_text()))
+    np.testing.assert_allclose(
+        rows, [[59, 104, 0, 19.349, 2, 7.5], [128, 71, 0, 19.029, 2, 7.5]], atol=0.002
+    )

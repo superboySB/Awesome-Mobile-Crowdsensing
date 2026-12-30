@@ -119,6 +119,12 @@ done
 - `violation` 按时隙末距最近一次服务是否**超过** 2,000 秒判定。首次服务前从零开始计时。设点数为 N，单点违例步数为 V。上游主分数 `weighted_bar` 为各点的 AoI 加 `(V / 240) × (24000 / N)` 后按原始点权重取加权均值。分数越小越好。`collect` 为已传包数除总到达包数，`visit` 为服务过的点占比。
 - 训练每机外在奖励保留上游的权重乘已交付包的生成间隔之和再除以 1,000，减去当步全城超阈率的一半。评测只读原始任务指标，无内在奖励项。
 
+### 跨无人机的收包顺序
+
+FIFO 在这里指每个队列的**扣包顺序**。沿用[上游实现](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold/blob/ca57bb8b50c417a14634fad6aaf992cf07aa5ab2/DRL_UCS_AoI/adept/env/env_ucs/env_ucs.py#L451-L489)，程序先扣完 0 号机的包，再处理 1、2 号机。每架机的时钟从该时隙起点独立计算飞行和传输耗时。后扣包的飞机可能更早开始服务。记录中的最近服务时间取最后处理的飞机写入值，不能直接解释成全局时间线上最晚的接收时刻。
+
+运行 `./mcs-docker -m ucs.timeline` 可用[北京的实测帧](../showcase/trace.json)复算。按时隙内的秒数，本局发生两处跨机逆序。第 59 步的 104 号队列，0 号机最后一包在约 19.349 秒开始，2 号机首包在 7.5 秒开始。第 128 步的 71 号队列，两者分别为约 19.029 秒和 7.5 秒。队列号和机号从 0 计。[诊断脚本](../ucs/timeline.py)按真实航段、队列和包量重算每架机的时钟。站点坐标保留到 0.01 米，所以显示近似时刻。实验保留基准计分，不按推算时间重排或重新分配这些包。
+
 ## 学习器与复现边界
 
 [原网络](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold/blob/ca57bb8b50c417a14634fad6aaf992cf07aa5ab2/DRL_UCS_AoI/adept/network/real_net.py)与[原学习器](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold/blob/ca57bb8b50c417a14634fad6aaf992cf07aa5ab2/DRL_UCS_AoI/adept/learner/impala.py)组合了局部观测、共享编码、带门控的 Transformer-XL、分机策略与价值头，以及 IMPALA 的 V-trace 校正。
