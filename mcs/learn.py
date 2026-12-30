@@ -88,7 +88,7 @@ def actor_critic(world, cfg):
 
         def step(s, gumbel):
             options = world.options(s)
-            mask = options[1]
+            mask = policy.control_mask(world, s, options)
             obs = policy.observe(world, s, options)
             logits = policy.logits(actor, obs, mask)
             action = j.argmax(logits + gumbel, -1)
@@ -188,7 +188,7 @@ def mabptt(world, cfg):
             # Cut only the beacon feedback derivative. Motion, relay and age
             # dynamics still propagate the effects of earlier team decisions.
             obs = jax.lax.stop_gradient(policy.observe(world, s, options))
-            logits = policy.logits(params, obs, options[1])
+            logits = policy.logits(params, obs, policy.control_mask(world, s, options))
             scores = logits + gumbel
             action = j.argmax(scores, -1)
             probs = jax.nn.softmax(scores / 1.2)

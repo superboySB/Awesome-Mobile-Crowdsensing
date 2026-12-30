@@ -3,7 +3,7 @@
 import numpy as np
 
 
-def sites(nodes, extent, hops, count, radius, eligible=None):
+def sites(nodes, extent, hops, count, radius, eligible=None, *, coverage=False):
     """Select distinct starts before any trajectory or request is revealed.
 
     Coordinate ascent on a uniform area grid. Each vehicle contributes its best
@@ -27,6 +27,10 @@ def sites(nodes, extent, hops, count, radius, eligible=None):
         closest = np.min(d[ids], axis=0)
         reach[ids] = (closest <= radius) + 0.5 * np.clip(1 - (closest / radius) ** 2, 0, 1)
     quality = reach + 0.6 * direct + 0.4 * (d <= radius * 0.92)
+    if coverage:
+        # A large serviceable region beats redundant coverage near the depot.
+        # Keep a safety margin for discrete flight actions at the edge.
+        quality += 7 * (reach >= 1) + 2 * (reach >= 1.12)
     chosen = []
     for i in range(count * 8):
         slot = i % count
@@ -50,7 +54,9 @@ def bound(world, keys):
 
     if world.road_steps is None or not world.mixed or not world.e:
         raise ValueError("Needs mixed road teams, positive relay range and requests")
-    state = jax.vmap(world.reset)(keys)
+    from .episode import scenario
+
+    state = jax.vmap(lambda k: scenario(world, k)[0])(keys)
     nodes = np.array(world.map.nodes)
     paths = np.asarray(world.road_steps)
     components, labels = np.unique(np.isfinite(paths), axis=0, return_inverse=True)

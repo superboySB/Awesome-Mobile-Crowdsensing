@@ -14,7 +14,8 @@ def options(parser, cls):
         "mode": ("mobile", "fixed", "random", "static", "arrival"),
         "algo": ("mappo", "ippo", "mabptt", "a2c"),
         "radio": ("range", "sinr", "scheduled"),
-        "staging": ("central", "area", "connected"),
+        "staging": ("central", "area", "connected", "coverage"),
+        "dispatch": ("nearest", "relay"),
     }
     for field in fields(cls):
         flag = "--" + field.name.replace("_", "-")

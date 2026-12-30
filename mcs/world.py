@@ -25,9 +25,11 @@ class Config:
     road: bool = False
     road_map: int = 0
     staging: str = "central"
+    dispatch: str = "nearest"
     relay: float = 500.0  # 0 = direct uplink
     battery: float = 359640.0
     charging: bool = False
+    reserve: bool = False
     radio: str = "range"
     pd: bool = False
     jitter: float = 0.12
@@ -42,8 +44,16 @@ class Config:
         return 10 if self.city == "kaist" else 30
 
     def __post_init__(self):
-        if self.staging not in ("central", "area", "connected"):
+        if self.staging not in ("central", "area", "connected", "coverage"):
             raise ValueError("Unknown staging policy")
+        if self.dispatch not in ("nearest", "relay"):
+            raise ValueError("Unknown dispatch policy")
+        if self.reserve and not (self.charging and self.drones and self.pd and self.city == "kaist"):
+            raise ValueError("Reserve control requires KAIST UAVs, PD and charging stations")
+        if self.dispatch == "relay" and not (
+            self.road and self.city == "kaist" and self.cars and self.drones and self.relay
+        ):
+            raise ValueError("Relay dispatch requires a mixed team with KAIST roads and a relay link")
         if self.staging != "central" and not (self.road and self.cars and self.city == "kaist"):
             raise ValueError("Vehicle staging requires KAIST roads and at least one car")
         if min(self.drones, self.cars, self.interval, self.relay, self.jitter) < 0 or not self.agents:
@@ -74,6 +84,13 @@ def distance(x):
 def straight(hard, smooth):
     """Exactly hard in the forward pass, with the surrogate Jacobian in reverse."""
     return jax.lax.stop_gradient(hard) + (smooth - jax.lax.stop_gradient(smooth))
+
+
+def pd_motion(command, velocity):
+    """Saturated movement for a PD primitive given the previous velocity."""
+    delta = 0.9 * command - 0.15 * DT * velocity
+    move = delta / j.maximum(1.0, distance(delta) / (18 * DT))[..., None]
+    return move.at[..., 0, :].set(0.0)
 
 
 def energy_cost(drone, travelled):
@@ -150,12 +167,20 @@ class World:
                 )
                 steps = np.asarray(self.road_steps)
                 eligible = None
-                if c.staging == "connected":
-                    eligible = np.isfinite(steps).sum(1) >= 3
+                if c.staging in ("connected", "coverage"):
+                    eligible = np.isfinite(steps).sum(1) >= (3 if c.staging == "connected" else 1)
                     if c.charging:
                         eligible &= np.asarray(self.station_distance(self.map.nodes)) > 100.0
                 self.start_nodes = j.asarray(
-                    sites(scene.nodes, scene.extent, steps, c.cars, radius, eligible)
+                    sites(
+                        scene.nodes,
+                        scene.extent,
+                        steps,
+                        c.cars,
+                        radius,
+                        eligible,
+                        coverage=c.staging == "coverage",
+                    )
                 )
 
     @property
@@ -198,13 +223,11 @@ class World:
         step = self.steps
         if c.pd:
             # Saturated discrete proportional position / derivative velocity feedback.
-            delta = 0.9 * step - 0.15 * DT * s.velocity[:, None]
             step = j.where(
                 self.air[:, None, None],
-                delta / j.maximum(1.0, distance(delta) / (18 * DT))[..., None],
+                pd_motion(step, s.velocity[:, None]),
                 step,
             )
-            step = step.at[:, 0].set(0.0)
         dest = s.pos[:, None] + step
         if c.road and c.cars:
             dest = j.concatenate((dest[:d], m.nodes[m.neighbors[s.node]]))
@@ -234,9 +257,7 @@ class World:
             cost = (costs * mix).sum(1)
         node = m.neighbors[s.node, act[d:]] if c.road else s.node
         charging = (
-            ((act == 0) & (self.station_distance(pos) <= 100.0))
-            if c.charging
-            else j.zeros_like(act, bool)
+            ((act == 0) & (self.station_distance(pos) <= 100.0)) if c.charging else j.zeros_like(act, bool)
         )
         live = (s.energy >= cost) & ~charging
         used = j.where(charging, 0.0, j.minimum(s.energy, cost))
@@ -298,6 +319,8 @@ class World:
             "freshness": 1 - (j.minimum(age / c.threshold, 1.0) ** 2).mean(),
             "coverage": (gain > 0).mean(),
             "energy": used.sum() / 1000,
+            "recharged": j.where(charging, energy - s.energy, 0).sum() / 1000,
+            "charging": charging.sum().astype(j.float32),
             "pending": pending.sum(),
             "replies": responded.sum(),
             "alive": (energy > 0).mean(),
