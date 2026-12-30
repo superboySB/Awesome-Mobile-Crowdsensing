@@ -11,11 +11,11 @@ import numpy as np
 from . import episode, replay, train
 
 
-def policies(specs):
+def policies(specs, peers=False):
     for spec in specs:
         if "=" in spec:
             label, checkpoint = spec.split("=", 1)
-            yield label, "learned", train.load(checkpoint), train.digest(checkpoint)
+            yield label, "learned", train.load(checkpoint, peers=peers), train.digest(checkpoint)
         elif spec in ("hold", "greedy", "random"):
             yield spec, spec, None, None
         else:
@@ -29,7 +29,7 @@ def paired(world, specs, output, seed=350471, count=256, playback=False):
     out.mkdir(parents=True, exist_ok=True)
     keys = episode.paired_keys(seed, count)
     methods, common, rows, runs = {}, {}, [], []
-    for label, method, params, digest in policies(specs):
+    for label, method, params, digest in policies(specs, peers=world.c.peers):
         if not label or label in methods:
             raise ValueError("Each method needs a distinct non-empty name")
         if method not in common:
