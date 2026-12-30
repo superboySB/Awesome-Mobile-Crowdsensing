@@ -1,5 +1,7 @@
 # MADRL-PosVCS · 两层楼的周期指纹采集
 
+[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+
 五辆车从同一处出发，在两层楼的 390 个采集点上执行两轮巡检。每轮 125 步，第二轮开始时需求刷新。增加明确的乘梯代价和周期首访奖励后，在 128 个配对测试局上，**平均乘梯次数由 50.38 降到 5.71，指纹采集率由 99.02% 升到 99.30%**。
 
 ![测试局 0 第一周期的 F3 与 F4 真实巡检路线](showcase/preview.svg)
@@ -69,3 +71,16 @@ BACKEND=gpu GPU=0 ./posvcs train --out runs/balanced --updates 6000 \
 种子 99，6,000 轮 × 16 局 × 250 步，共 **2,400 万团队步**。每 80 轮用独立验证种子 12345 的 32 局按“采集率 − 遗漏率 − 0.0003 × 乘梯次数”选模。第 5,920 轮验证最优。训练在 RTX PRO 5000 72GB 上完成，评测使用 CPU。没有 GPU 时可忽略 GPU 构建和环境变量。训练、评测目录需为新路径。旧版对照的训练量、验证标准和探索系数也不同，因此这里比较的是整套方案。详细动作规则和原版消融见[初版实验](docs/reproduce.md)。
 
 本分支保留共用 Docker 镜像、数值工具和历史代码。通用空地协同训练、数据说明及其录制请看 [jax 主分支](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
+
+## 从模型推理到视频
+
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+
+```bash
+./replay-task runs/replay-check
+./mcs-docker -m mcs.recording jax-madrl-posvcs --regenerated runs/replay-check
+scripts/record.sh build
+scripts/record.sh runs/replay-check runs/movie
+```
