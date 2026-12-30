@@ -1,0 +1,16 @@
+{
+  "command": "train",
+  "city": "bj",
+  "out": "runs/bj-deadline",
+  "batch": 64,
+  "updates": 19200,
+  "every": 240,
+  "validation": 32,
+  "seed": 99,
+  "jitter": 250.0,
+  "lr": 0.00018,
+  "intrinsic": 0.3,
+  "deadline": true,
+  "model": null,
+  "episodes": 128
+}

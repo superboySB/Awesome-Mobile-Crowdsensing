@@ -41,7 +41,7 @@ def vtrace(r, values, discount, log_ratio):
 
 def build(w, args):
     batch = args.batch
-    actor, aux, target = model.init(w, args.seed)
+    actor, aux, target = model.init(w, args.seed, args.deadline)
     opt = optax.chain(
         optax.clip_by_global_norm(0.5),
         optax.adam(optax.cosine_decay_schedule(args.lr, args.updates, alpha=0.2), eps=1e-5),
@@ -66,7 +66,7 @@ def build(w, args):
 
         def tick(carry, z):
             s, mem, positions = carry
-            inputs = model.observe(w, s)
+            inputs = model.observe(w, s, args.deadline)
             logits, _, new_mem = model.policy(behavior, inputs, mem)
             action = j.argmax(logits + z, -1)
             nxt, reward, _ = w.step(s, action, inputs[2])
@@ -78,7 +78,7 @@ def build(w, args):
             return (nxt, new_mem, positions), (inputs, mem, action, logp(logits, action), reward, novelty)
 
         carry, tape = jax.lax.scan(tick, carry, noise)
-        return carry, tape, model.observe(w, carry[0])
+        return carry, tape, model.observe(w, carry[0], args.deadline)
 
     def loss(actor, inputs, memory, action, old, reward, bootstrap):
         logits, value, _ = model.policy(actor, inputs, memory)
@@ -111,6 +111,8 @@ def build(w, args):
         dp, aux_state = aux_opt.update(g, aux_state)
         aux = optax.apply_updates(aux, dp)
         intrinsic = args.intrinsic * (novelty + prob) * coef
+        if args.deadline:
+            intrinsic *= 1.0 - 0.85 * i / args.updates
         reward = j.clip(r + intrinsic, -1, 1)
         _, last, _ = model.policy(actor, final, carry[1])
         bootstrap = j.where((i + 1) % (T // H) == 0, 0.0, last)
@@ -133,7 +135,8 @@ def evaluate(w, method="trained", trace=False):
 
         def tick(carry, z):
             s, mem = carry
-            inputs = model.observe(w, s)
+            deadline = params is not None and params["choice"][1].shape[0] > model.FEATURES
+            inputs = model.observe(w, s, deadline)
             mask = inputs[2]
             if method in ("trained", "no-memory"):
                 if method == "no-memory":

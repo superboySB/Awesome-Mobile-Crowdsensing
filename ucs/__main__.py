@@ -17,6 +17,9 @@ def main():
     p.add_argument("--jitter", type=float, default=250.0)
     p.add_argument("--lr", type=float, default=0.00022)
     p.add_argument("--intrinsic", type=float, default=0.3)
+    p.add_argument(
+        "--deadline", action="store_true", help="Use urgency and contention features, decay curiosity"
+    )
     p.add_argument("--model")
     p.add_argument("--episodes", type=int, default=128)
     args = p.parse_args()

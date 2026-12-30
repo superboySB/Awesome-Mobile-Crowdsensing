@@ -35,7 +35,7 @@ def report(w, args):
         raise ValueError("Paired evaluation requires --episodes >= 2 and --model path/to/best.npz")
     out = Path(args.out)
     out.mkdir(exist_ok=False, parents=True)
-    params = load(args.model, model.init(w, 0)[0])
+    params = load(args.model, model.init(w, 0, args.deadline)[0])
     rows = []
     trials = keys(SEED, args.episodes)
     runs = {}

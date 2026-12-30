@@ -1,5 +1,42 @@
 # 三机阈值 AoI 感知
 
+[任务首页](../README.md) · [实测离线回放](../showcase/replay.html) · [逐步记录](../showcase/trace.json)
+
+## 加入截止期的训练
+
+先运行 `./mcs-docker build` 和 `./threshold fetch`。使用同一组地图、到达表和任务指标，比较旧版 7 维候选特征与新版 10 维候选特征。以下命令在仓库根目录运行。每个输出目录须尚不存在。
+
+```bash
+BACKEND=gpu ./mcs-docker build
+for city in bj sf; do
+  BACKEND=gpu GPU=0 ./threshold train --city "$city" --deadline --updates 19200 \
+    --lr 0.00018 --out "runs/$city-deadline"
+  ./threshold eval --city "$city" --deadline \
+    --model "runs/$city-deadline/best.npz" --out "runs/eval-$city-cpu"
+done
+./replay-task
+./mcs-docker -m mcs.verify --infer
+```
+
+`--deadline` 在训练和评测时均须启用。单独复测归档权重时把模型路径换成 `release/deadline/$city/best.npz`。训练使用 RTX PRO 5000、种子 99，每城 19,200 次更新 × 64 个环境 × 20 步，合计 49,152,000 个团队步。仍用验证种子 3021 的 32 局选模。测试 128 对标准起点与 128 对扰动起点，种子 970113，表中使用 CPU 复测结果。将评测命令加上 `BACKEND=gpu GPU=0` 可核对同目录 `gpu/` 下的服务器评测。
+
+[候选动作特征](../ucs/model.py)把距最近服务的时长转为以第 75 步为中点、12 步为尺度的 sigmoid 紧迫度，乘以对应点权。按每个候选动作将可服务队列汇总，另估计可见队友同时覆盖时的队列争用，使用飞行后剩余时间和距离折减服务潜力。观测仍限制在当前传感半径。模型自己学习三项新增特征的权重。训练中内在奖励从原系数线性下降到约 15%，减轻后期探索对稳定服务路线的干扰。训练轮数、优化器初始学习率与探索调度同时改变，不能把差值归因于一项修改。
+
+|场景|原版主分数 ↓|截止期版 ↓|每步清空记忆 ↓|截止期版超时率|截止期版采集率|
+|---|---:|---:|---:|---:|---:|
+|[北京标准](../release/deadline/bj/results.json)|29.51|28.68|28.64|3.44%|96.55%|
+|[北京扰动](../release/deadline/bj/episodes.csv)|29.70|28.68|28.61|3.47%|96.64%|
+|[旧金山标准](../release/deadline/sf/results.json)|31.26|30.23|30.06|5.43%|94.35%|
+|[旧金山扰动](../release/deadline/sf/episodes.csv)|31.29|30.00|30.01|5.23%|94.52%|
+
+两城主分数均有改善，旧金山标准起点的超时率从 5.33% 升到 5.43%。每步清空记忆有时略好，未证实跨步缓存独立有效。
+
+北京 [验证曲线](../release/deadline/bj/curve.csv) 第 11,040 次更新达到 28.27，随后发生严重退化，末轮为 111.08。旧金山 [验证曲线](../release/deadline/sf/curve.csv) 第 16,320 次更新达到 29.70，末轮为 29.88。发布的是固定验证集的最低主分数模型。没有用测试数据挑选轮次。保留所有中途退化记录，当前训练配置仍可能失稳。
+
+离线回放用北京第 0 个标准起点样本，按每步真实 FIFO 扣量画链路。每个 `links` 三元组代表无人机编号、队列编号、包数。橙红色表示超过 2,000 秒未服务，蓝绿等连续线是最近 32 步的航迹。图中当前时刻是分秒。累计曲线画满整局，黑线定位到所选帧。验证器依次检查训练哈希、事件累计包数、采集率和超时率、HTML 及预览，`--infer` 重新从权重生成每一帧。
+
+## 原始重建与对照
+
 这个分支重建 [BIT-MCS / DRL-UCS-AoI-Threshold 的公开仿真和学习任务](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold/tree/ca57bb8b50c417a14634fad6aaf992cf07aa5ab2)。三架无人机需要在 80 分钟内服务有到达记录的地面队列。移动越远，当步留给传输的时间越少。连续超过 100 步未获服务的点还会产生额外惩罚。
 
 [北京离线回放](../release/threshold/bj/replay.html) · [旧金山离线回放](../release/threshold/sf/replay.html) · [北京逐局记录](../release/threshold/bj/episodes.csv) · [旧金山逐局记录](../release/threshold/sf/episodes.csv)

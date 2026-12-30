@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( $# > 1 )); then echo 'Usage: ./replay-task [output-directory]' >&2; exit 2; fi
+dest=${1:-runs/replay-check}
+[[ $dest == /* ]] || dest="$PWD/$dest"
+cd "$(dirname "$0")"
+./threshold fetch
+mkdir -p runs
+scratch=$(mktemp -d runs/replay.XXXXXXXX)
+trap 'rm -rf -- "$scratch"' EXIT
+./mcs-docker -c 'from mcs.player import export; from ucs import show; import sys; export(show,sys.argv[1])' "$scratch"
+mkdir -p -- "$dest"
+cp -- "$scratch"/{trace.json,preview.svg,replay.html} "$dest/"
+echo "Replay saved to $dest/replay.html"

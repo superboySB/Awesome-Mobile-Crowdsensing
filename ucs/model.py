@@ -10,7 +10,7 @@ FEATURES = 7
 HEAD = WIDTH // HEADS
 
 
-def init(city, seed):
+def init(city, seed, deadline=False):
     keys = iter(jax.random.split(jax.random.key(seed), 60))
 
     def linear(n, m, scale=1.0, batch=()):
@@ -33,7 +33,7 @@ def init(city, seed):
         "uv": j.zeros((2, HEADS, HEAD)),
         "actor": linear(WIDTH, ACTIONS, 0.05, (AGENTS,)),
         "critic": linear(WIDTH, 1, 0.05, (AGENTS,)),
-        "choice": linear(WIDTH, FEATURES, 0.02),
+        "choice": linear(WIDTH, FEATURES + 3 * deadline, 0.02),
     }
     aux = {
         "predict": (linear(n, 32), linear(32, 16)),
@@ -42,7 +42,7 @@ def init(city, seed):
     return actor, aux, (linear(n, 32), linear(32, 16))
 
 
-def observe(w, s):
+def observe(w, s, deadline=False):
     """Original local 7 fields per visible queue plus features of candidate moves."""
     dest, mask = w.options(s)
     queued = w.arrived[s.t] - s.done
@@ -81,6 +81,25 @@ def observe(w, s):
         ),
         axis=-1,
     )
+    if deadline:
+        # Only aircraft and queues within this aircraft's current sensor disk
+        # contribute. The clock is time since service, not packet generation.
+        # Smoothly raise priority before the strict 100-slot violation.
+        urgency = jax.nn.sigmoid((age * T - 75.0) / 12.0) * (w.w / w.w.mean())
+        pressure = j.where(can, urgency, 0.0)
+        contention = (others.astype(j.float32) @ visible.astype(j.float32))[:, None]
+        exclusive = pressure / (1 + contention)
+        slack = 1 - w.flight[:, None] / DT
+        service = (exclusive * slack / (1 + distance / 300**2)).sum(-1)
+        extra = j.stack(
+            (
+                j.log1p(pressure.sum(-1)),
+                j.log1p(service),
+                j.log1p((can * queued / (1 + contention)).sum(-1) / 10),
+            ),
+            -1,
+        )
+        features = j.concatenate((features, extra), axis=-1)
     return obs, features, mask
 
 
