@@ -1,5 +1,7 @@
 # AttConvLSTM · 从四帧跨格流量预测未来 75 秒
 
+[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+
 每 15 秒统计跨越 32 × 32 网格边界的人数。每次只输入四帧历史，递归预测接下来五帧的流入和流出。在旧金山时间留出测试中，新的注意力模型将未经校准的五步 RMSE 从 **0.45437 降到 0.43107**。下图汇总验证集选定模型的 16 次连续首步预测。
 
 ![旧金山第 101 至 116 时隙的实测、注意力模型预测与有符号误差](showcase/preview.svg)
@@ -71,3 +73,16 @@ BACKEND=gpu GPU=0 ./mcs-docker -m flow train --steps 12000 --adaptive --density 
 实际训练使用 RTX PRO 5000 72GB，CPU 镜像做评测。GPU 需要已有 NVIDIA 容器支持。使用 CPU 时可略去 GPU 镜像构建及环境变量。各输出目录应为新路径。
 
 本分支保留共用 Docker 镜像、数值工具和历史代码。通用空地协同训练、数据说明及其录制请看 [jax 主分支](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
+
+## 从模型推理到视频
+
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+
+```bash
+./replay-task runs/replay-check
+./mcs-docker -m mcs.recording jax-attconvlstm --regenerated runs/replay-check
+scripts/record.sh build
+scripts/record.sh runs/replay-check runs/movie
+```
