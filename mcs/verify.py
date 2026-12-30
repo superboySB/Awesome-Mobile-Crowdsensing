@@ -218,7 +218,7 @@ def verify_moves(trace, cfg):
 
 def verify_replays():
     from . import atlas
-    from .recording import check_distinct, inspect
+    from .recording import check_distinct, check_preview, inspect
     from .world import Config
 
     entries = []
@@ -248,8 +248,25 @@ def verify_replays():
         moves += verify_moves(trace, cfg)
         item = inspect(Path("."), "jax", variant=size)
         entries.append(dict(item, branch=size or "4d4c"))
+    media = Path("release/report/fleet")
+    archive = json.loads((media / "recording.json").read_text())
+    check_preview(media, archive)
+    for field, file in (
+        ("summary", "summary.json"),
+        ("html", "replay.html"),
+        ("poster", "poster.jpg"),
+        ("video", "replay.mp4"),
+    ):
+        if digest(media / file) != archive[field + "_sha256"]:
+            raise ValueError(f"Changed fleet report {file}")
+    report = json.loads((media / "summary.json").read_text())
+    for name in ("MAPPO-31", "PG8-31"):
+        if report["methods"][name]["sha256"] != archive["checkpoints"][name]:
+            raise ValueError(f"Wrong model in historical fleet replay: {name}")
     check_distinct(entries)
-    print(f"Verified four distinct fleet recordings with 121 frames each and {moves:,} car actions.")
+    print(
+        f"Verified the archived fleet replay and four distinct fleet recordings with 121 frames each and {moves:,} car actions."
+    )
 
 
 if __name__ == "__main__":

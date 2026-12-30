@@ -21,7 +21,7 @@
 
 | 6 机 3 车 · MA-BPTT 与 MAPPO | 8 机 8 车 · 专训与直接迁移 |
 |---|---|
-| [![6 机 3 车](../showcase/6d3c/poster.jpg)](../showcase/6d3c/replay.mp4) | [![8 机 8 车](../showcase/8d8c/poster.jpg)](../showcase/8d8c/replay.mp4) |
+| [![6 机 3 车](../showcase/6d3c/replay.gif)](../showcase/6d3c/replay.mp4) | [![8 机 8 车](../showcase/8d8c/replay.gif)](../showcase/8d8c/replay.mp4) |
 | [MP4](../showcase/6d3c/replay.mp4) · [交互回放](../showcase/6d3c/replay.html) · [动作和指标](../showcase/6d3c/trace.json) | [MP4](../showcase/8d8c/replay.mp4) · [交互回放](../showcase/8d8c/replay.html) · [动作和指标](../showcase/8d8c/trace.json) |
 
 需要重建 MP4 时，额外构建[录屏镜像](../docker/record/Dockerfile)。脚本在断网的 Chromium 容器中操作时间轴，用 FFmpeg 编码，输出到 `runs/movie`。不同浏览器版本可能改变像素和编码结果。重现性检查直接比对 CPU 推理生成的轨迹和 HTML。

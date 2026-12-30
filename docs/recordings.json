@@ -4,6 +4,7 @@
     "algorithm": "Adaptive AttConvLSTM",
     "seed": 31,
     "frames": 16,
+    "gif_frames": 16,
     "checkpoint": "experiments/flow/adaptive/best.npz",
     "frames_sha256": "6864b77d93eb003a0a39695a3fcd2af66d23000f1b686da67c5b1954c8ffa922",
     "checkpoint_sha256": "265abad967923fa511a7471a720481599ae7eefdb7df07cd0ac32bb2c35b3b19",
@@ -11,13 +12,15 @@
     "html_sha256": "80bedc011d9f433876d54b8971f6e0e2a71bf674297cd2315ec8e0b71077c60b",
     "video_sha256": "ab4fc227345669a399b506b6fe7483d7b62ab3c8e25871453b02c8fbcd354733",
     "poster_sha256": "be274b1bf138302fcfd3d52fc78c722a1feb6b0cd4706d0d337a662dca8f7323",
-    "commit": "1e3e25506ecd10a7d14bac99b61aec9c1baf267d"
+    "gif_sha256": "3d77e6ab7fdbed49417b24dc1672323d1fba58eb6cb4a0bd85c80d3f3cd52184",
+    "commit": "731b264691e57e6724ee6c5e4999692f7156bd1d"
   },
   {
     "branch": "jax-drl-cews",
     "algorithm": "PPO + episodic EMD",
     "seed": 7305,
     "frames": 501,
+    "gif_frames": 80,
     "checkpoint": "experiments/cews/improved/best.npz",
     "frames_sha256": "24d1baf75f296af9f235b0b74ea6b0a0bab7b5439c8eb84f4ee6d7d6e0914d6c",
     "checkpoint_sha256": "11dc90038ca91e301ac90ecd8ba448bb461fe2d90e548512a5b141729d51d3dd",
@@ -25,13 +28,15 @@
     "html_sha256": "c3c6fae13be97d8907e464ef12ad735b4221ea28192f20e69bcd797c04107f62",
     "video_sha256": "043911716236e84089ca385357da74425a5cad359a1d7babeb8452901b7c5408",
     "poster_sha256": "2d7974ee1622665820b013d269c4944e6230caafcabef04d416d9df11ca3b3b1",
-    "commit": "f97862033a69dd8fba99748df4318146872cfe72"
+    "gif_sha256": "09d3586d2b3361e6ffc0e7029319337f2f9b5c49fc0c2e792c4f36f1c1b8f53a",
+    "commit": "c4b882f6ca6d488f0d82f54be9834b2967fbda6b"
   },
   {
     "branch": "jax-drl-disastervc",
     "algorithm": "Multi-layout IMPALA + MHRA + RER",
     "seed": 345678,
     "frames": 81,
+    "gif_frames": 80,
     "checkpoint": "experiments/disastervc/terrain/best.npz",
     "frames_sha256": "aacad643d3c7d9ad0bfa29a9c660d326911e272c284aa5cb4706f41da35551aa",
     "checkpoint_sha256": "94dd2608f49a7447039667919cd59702166baa2566f216a7e368cf130a218505",
@@ -39,13 +44,15 @@
     "html_sha256": "f17287e08141674c1938b1d30a33c0739f5bbc1d21419d4ee4ba8d76eb07eded",
     "video_sha256": "d493b4d66ce2a8b199463ac379957174c06d4a162621059e843f179ceb8b938b",
     "poster_sha256": "dbffdc4672c760a6729188d0a87aa2d32553f0389ecb3ee6b4a644cf4a336110",
-    "commit": "caa1e7ebeaa66c4e2911ab410ca183f21c6a2b5d"
+    "gif_sha256": "18e43580b3edbce5352477bf0ab0bc5102ef967d3e04d2cea2cc67f761d7755c",
+    "commit": "c7312be72f767230eaa686bc1d4d1f5edf57956a"
   },
   {
     "branch": "jax-drl-ec3",
     "algorithm": "Visibility-guided MADDPG",
     "seed": 7301,
     "frames": 501,
+    "gif_frames": 80,
     "checkpoint": "experiments/ec3/improved/best.npz",
     "frames_sha256": "8615788a269144d042d16e3784f489ce1cf613e08e4bc52f29c31221635baecf",
     "checkpoint_sha256": "4be895e992a6f2dcd5d6bc889dafba5b22c60bb09161017c5cf18a91f7cd9752",
@@ -53,13 +60,15 @@
     "html_sha256": "ac73aef3bbb407dfcbbc858403bbdbe81a6abdbcf2438bb45e11ebc3d9ec8abb",
     "video_sha256": "988c0ed1a6ffad62a2a7e15848876aac4ff9a894c48901da38a1e52743584e0a",
     "poster_sha256": "0b0cc62c4f9fe4ad13b18dc3276b5f6ba37be7397b5f52ecb56fc9bb18615a47",
-    "commit": "e212b7e34e2c9e46df9a60a1e50fff23f2700151"
+    "gif_sha256": "4db1817625e9ffea6925aa147149879733abd3b30491baf94023f1bcc0d865ce",
+    "commit": "a0e69e6f3463d8ed9e44d69b6dfb2b5c2e2ffa63"
   },
   {
     "branch": "jax-drl-efresh",
     "algorithm": "eFresh · saturated backhaul recurrent PPO",
     "seed": 5531,
     "frames": 501,
+    "gif_frames": 80,
     "checkpoint": "experiments/efresh/volume/best.npz",
     "frames_sha256": "8e46c87d3257fe46c06dd228e217440f0aa5bb89c23f218069d3fca17a327126",
     "checkpoint_sha256": "1a4b11f21fc6fc2130f4f5d2c32a56c182eda4cef3af953682f555ff7f72d780",
@@ -67,13 +76,15 @@
     "html_sha256": "82645b8c9c9363127075c40901591e56a92532afba4bd7dde68cf01b16ef59fa",
     "video_sha256": "0a5cdb550bdb1c04941b0165dee25303ab22a24356d49b9ec5ce6c04615021bc",
     "poster_sha256": "3d841385e8649b7488515f5bd2b8f3bef10200078a0440ced667195b49ae317d",
-    "commit": "80d730ade1cd071bf74ddcd0b9d0d840f9f0adba"
+    "gif_sha256": "026968e5221f7defef798203a88ec3552b8a36c19efe9ac2d73b64ebb29f2f22",
+    "commit": "62443ad27a65747ad2ba22bba09559667bca720d"
   },
   {
     "branch": "jax-drl-freshmcs",
     "algorithm": "RealAoI · stratified recurrent IQN",
     "seed": 84123,
     "frames": 251,
+    "gif_frames": 80,
     "checkpoint": "experiments/fresh/terminal/best.npz",
     "frames_sha256": "b73b40194c50324c1ba7dba18c394fbc0fb5b9a46f44f85f6fb339a15d2ba7ea",
     "checkpoint_sha256": "14a388841d5b6b0090d760e891db3e96bc82ed0a5f98c2e834e90e826729f2d2",
@@ -81,13 +92,15 @@
     "html_sha256": "9d49ee4cbb6761bab636ea4dddad630817275b8ea58c8401a32e5bd98c6e76b3",
     "video_sha256": "b2d96920323bdcece0b689e2700fd0b7e3a0a0903e446ea16383cf16e96e55b8",
     "poster_sha256": "291ca5ecdf3eb2137b4f0026581810ccc955511607e1d8fcb4bc8b4b536cc05d",
-    "commit": "efe41cac37797251a4b310769f5c61f136f10c64"
+    "gif_sha256": "32e384db487727bd1deeaf0ed2f1b777db19b9cfbec39cb9af4ae29d11561a66",
+    "commit": "44dd1494816c21b579e707bcd15f6f2bdd243c8e"
   },
   {
     "branch": "jax-drl-mtvcs",
     "algorithm": "Route residual IMPALA + PopArt",
     "seed": 7306,
     "frames": 401,
+    "gif_frames": 80,
     "checkpoint": "experiments/mtvcs/cost/best.npz",
     "frames_sha256": "b679e9442ab0145320fe49bf9205ae6da031ba0b34db6a0d9701389eb3d6142b",
     "checkpoint_sha256": "eb19e38085cbd6ac45ee5d16b36314bb40fe067e58d7deaf165f67c1ae17589a",
@@ -95,13 +108,15 @@
     "html_sha256": "808db7e18e61ae7a9df59be4f7de62c8e8f19b255954c5951187bfb5d391ef91",
     "video_sha256": "2a3dcae5e0f83b4a806b9f3bfb4bde88301676d3078766ebf41a3bd8954cfcc1",
     "poster_sha256": "dd8e1e4805d0ed00da820822d3a60bac54d4ca5a52ed623aaef306cddc52bfce",
-    "commit": "42568c47e4b6a2b3a21e7128c7bcebd5117fd507"
+    "gif_sha256": "fc0df420626fb9840e7aa35045609b6082ce3d25a88fdd713deb2a2e5fa7e8c3",
+    "commit": "3c8969bb07b8101e7098128fcf499880f22691b4"
   },
   {
     "branch": "jax-drl-sim",
     "algorithm": "DRL-SIM · paced Q-critic IPPO",
     "seed": 350471,
     "frames": 64,
+    "gif_frames": 64,
     "checkpoint": "experiments/drl-sim/paced/best.npz",
     "frames_sha256": "875a5cd45f6aefeb7bd848e3371cf7b13aed1a279813529a233259b2d7c5c260",
     "checkpoint_sha256": "9afefda083e3c9950dd14256feb9d875c05cfc02c4e047a2af67d865bbdd788e",
@@ -109,13 +124,15 @@
     "html_sha256": "65b8ac427a9719a9a1b732a2d8021edc3967d26ebc150e858bf700c3e40d80bc",
     "video_sha256": "34d588776e9117af5a2e71acfc2be917be79a34e2ccc48c0999f2ff70cbd5efc",
     "poster_sha256": "c901e082c9eaec640be2dc8a430e64be39d7e257912d9344ae6debae24cc365f",
-    "commit": "3ba4e4cdd44dd61457891da8b64e747206c75d4e"
+    "gif_sha256": "3fa1e3daf2f95f0569ff9f2c43f543827f4c91052f47d4e3393e93fc9d247018",
+    "commit": "61161b98f182008038aa5aea237e81b2e50224b6"
   },
   {
     "branch": "jax-drl-ucs-aoi-threshold",
     "algorithm": "Deadline GTrXL · IMPALA",
     "seed": 970113,
     "frames": 241,
+    "gif_frames": 80,
     "checkpoint": "release/deadline/bj/best.npz",
     "frames_sha256": "3e15e42eb8f6e5b459037802c44cef310907a88ab06889db44af2f91734e20e4",
     "checkpoint_sha256": "1ebe17d5835093bf727e2ae39868739e1723c8a9939b48ad100a69bd129314d3",
@@ -123,26 +140,30 @@
     "html_sha256": "b18c2646534da7813f0dda7089ac68baff1b08cae97cd8528cea77265d37597b",
     "video_sha256": "ce48f5972315eeaabe1c8ed3dab5f8daf4dc5af42e782af701daf3ea3f953b34",
     "poster_sha256": "46ba081e29b651b18bedc7e28d9e87dce495cbde51c910aaa96541adf9b7bb5f",
+    "gif_sha256": "4dca01377e715b1301a88df9ce2940c8b4f68a07175b4f720ea89c36cad069e3",
     "sf": {
       "branch": "jax-drl-ucs-aoi-threshold",
       "algorithm": "Deadline GTrXL · IMPALA",
       "seed": 970113,
       "frames": 241,
+      "gif_frames": 80,
       "checkpoint": "release/deadline/sf/best.npz",
       "frames_sha256": "7455415126e0edec855e639c865c47d24a630e54d1ff7d9fb5851e7414a59624",
       "checkpoint_sha256": "29b274088e337dc26524727bf3feba89ba41a6258e2347d2bb56ea1fcbebe053",
       "trace_sha256": "8ecbc7818a0cc518f282c125d45a40866b896f56582b1ad30d82a450aab2b5d6",
       "html_sha256": "a44f1d69462aa18a8f10f0fcc3f1d6d2ce62c1979d661a7ffc80c300e0f358f0",
       "video_sha256": "1ab4a0dce017abd5da514d6db91ad8535e76760c6b7f32050c51d05225afd38e",
-      "poster_sha256": "42b8af123085de730d42fcd0dd98ffd130d68450bb0120f932251e68ba852109"
+      "poster_sha256": "42b8af123085de730d42fcd0dd98ffd130d68450bb0120f932251e68ba852109",
+      "gif_sha256": "5b5be109148ff3de80a0437521d6574c61d70cbaa791ef2bd3925e151d1ff80b"
     },
-    "commit": "a1bfa902b05f7db80cd4e20cbb58498d60887503"
+    "commit": "8eba55aaf51adf9df397b3862faa5de6fbfdcb8f"
   },
   {
     "branch": "jax-e-divert",
     "algorithm": "Service-aware CNN-LSTM MADDPG",
     "seed": 7303,
     "frames": 501,
+    "gif_frames": 80,
     "checkpoint": "experiments/divert/improved/best.npz",
     "frames_sha256": "2db717fd843f4b7f2b650b37510bb4c9aa7010ec47e3f5bcee462a624616f4bf",
     "checkpoint_sha256": "ef1ab3b02e738f79f7f94e010c434f81b3f7e997db92a5293e58b66bc23903a1",
@@ -150,13 +171,15 @@
     "html_sha256": "7d4a30190f4c598fcd765fe97d96fdcb60ef201c848bd03eeeb24c3208d239e9",
     "video_sha256": "2c5f6da23d6beb5ae47a70bd1e19e843d51b164e8f737f817e61b518edcbeb38",
     "poster_sha256": "6e69ae60736b6a4f7c50d193ea8941d7b6c0c84950457c61de9ea97b9be63a82",
-    "commit": "79a9874c3a09d5e99951216e8af9dc8494d57272"
+    "gif_sha256": "4e712be15946342da4aa34428a4d0361dc086b86abb2545e0d99ba4116fd4b73",
+    "commit": "d5377b7bc05a97c1df12a3a4f0bdaa74f16be30f"
   },
   {
     "branch": "jax-edics",
     "algorithm": "Local approach · Dual-scale CNN-MADDPG",
     "seed": 7302,
     "frames": 501,
+    "gif_frames": 80,
     "checkpoint": "experiments/edics/improved/best.npz",
     "frames_sha256": "7ec1a22ba8b034ca5ebe2e36a17545afe05c5623fc039dcddb9a1e5121a1d2d9",
     "checkpoint_sha256": "51b07280c1738d0d9e60179234492b6b4f9a043325bbcb9d9797047d0e97f8e9",
@@ -164,13 +187,15 @@
     "html_sha256": "427009c5f0e7f837b589063686dd00924746fb7efd84dfe8fd6241db34debe27",
     "video_sha256": "842e52287205597d374e30495e2dca950c7fcabd3812e64b5eafee9032599606",
     "poster_sha256": "8b77e5033560176a5810189196e2500ad42053f2271b7944b6b91f092ab65447",
-    "commit": "5e9dc26b0e8b12ce12eccd972f363900e8669494"
+    "gif_sha256": "281592b05896a63c8fefbc5c3423a2464a69fa889a5bd020eb812cc7713a3f4b",
+    "commit": "d77903e9e7571e233e4d43fb6ddffeec51c60100"
   },
   {
     "branch": "jax-gcrl-min-aoi",
     "algorithm": "GCRL · gated motion + beam search",
     "seed": 230815,
     "frames": 25,
+    "gif_frames": 25,
     "checkpoint": "experiments/gcrl/gated/ncsu/best.npz",
     "frames_sha256": "006575e926021f3a4028dc8a8a9c6e56b1a0c31b5e3f0392136da049ccb10f4b",
     "checkpoint_sha256": "173abe4a52844136fd0fb12d6b5052fbab6d6475e171491da989a6350894c1e1",
@@ -178,13 +203,15 @@
     "html_sha256": "6020fa2683026a7b89dec3198c19478735fecaafc34eb6e8a3b38803779f39e6",
     "video_sha256": "2ff665b8f722ef27d2773b82658d06e28e614bce9d7b90f28ebba765efe11829",
     "poster_sha256": "ee2417b4bb2373015bd717d11ca56fc6cc9f27eb1b5d2debe8ab1ce132f9c758",
-    "commit": "4e27807546279c3ac5b6e4a1a4c53f772139773e"
+    "gif_sha256": "0c2bdb6ac448667538fee49070de9c422f7a1c027c20117ab15b72398d95c8a8",
+    "commit": "fde9321bca9aaf66a77ebce040dc5be9999328ca"
   },
   {
     "branch": "jax-hi-madrl",
     "algorithm": "h-CoPO + i-EOI · team efficiency",
     "seed": 9832,
     "frames": 101,
+    "gif_frames": 80,
     "checkpoint": "experiments/hi/NCSU/gain/best.npz",
     "frames_sha256": "f85906d203cca14dfb63a897a5dc011bc4d4b42289cbc57b4834ddb22b7a686b",
     "checkpoint_sha256": "41f721c1f70daf61e556d703177b6899872b75b775232598a0960c0e28ba3825",
@@ -192,13 +219,15 @@
     "html_sha256": "6d59e967e6dd00f84f3af3e21355d3dddd0438ec0393abf182eed05b59cdb8cf",
     "video_sha256": "e11fd71b98be1038c63fd1e9819cf1986fedd5da4cd09c5b86493c2cd92e4d67",
     "poster_sha256": "a1036a3bb132381d127f154d1e1e7498589c4333e8ef0b83f1cb103df24ac4be",
-    "commit": "2659663c78c1690f56f08e63bcf6cdefa17b5e61"
+    "gif_sha256": "71563ba10eb91f383ad6d6a8f242039085002a25278297386558a29781d9ac4d",
+    "commit": "4ee553019aac300477d7d632117a2e7bbe6a87a3"
   },
   {
     "branch": "jax-human-drone-sc",
     "algorithm": "FD-MAPPO · Cubic Map · entropy target",
     "seed": 619901,
     "frames": 101,
+    "gif_frames": 80,
     "checkpoint": "release/capped/KAIST/best.npz",
     "frames_sha256": "cc7a7abb61c827e31d0a33f77efab015e72ea7a1e8b97404f7adbab4161d4854",
     "checkpoint_sha256": "f076744a38e06cd63cb58b3886161225bd06f08ac28b50ce3b402a6b9add999d",
@@ -206,13 +235,15 @@
     "html_sha256": "8e9c90d8ca70f8950dbb0e73e70ade0ccf032307ab7b88a5c3e6ef045bd26a4b",
     "video_sha256": "47616ac8af9da344ad82edcfa389fb31de9fdd26f0bfb99cee5d2e9033c53e0b",
     "poster_sha256": "6e740a9770f7300a2c69389abca294588a2e77bbab4e82084817ee409355226a",
-    "commit": "091d05e65167bcf6f2a9546f4be773f5d05f36ae"
+    "gif_sha256": "d2124b56215d5a06beb445e4027c192de8ec42329d3dc1001a4ae50d103d2ef4",
+    "commit": "b00a22ee2583b74c1851f2a4ffe0cad4e3318778"
   },
   {
     "branch": "jax-jppo-convntm",
     "algorithm": "Direct approach · jPPO + ConvNTM",
     "seed": 7304,
     "frames": 501,
+    "gif_frames": 80,
     "checkpoint": "experiments/jppo/improved/best.npz",
     "frames_sha256": "35f0673a1605e4254aab6892676d614b8542f2d84f8b824c74ccc70ec7f00a8f",
     "checkpoint_sha256": "9d7ef0cff50b03e1146193cf7491248779bad22a69dd1ef0647ee36d87bce416",
@@ -220,13 +251,15 @@
     "html_sha256": "34a6fb484b30702516e54aee45637da6606aad5cc9f8c493b0f8929604807033",
     "video_sha256": "e2db7ff0e62e8c12df025da0edffc888428fd96483beec57b1c08700c84ef17b",
     "poster_sha256": "50ac261b9da70b3d88d091db712ab4f4c7ef7ecd3af46cae34f7a6507f76172a",
-    "commit": "4e406a9dd72c158e48fed071858ba9c84b97d0ef"
+    "gif_sha256": "15b353e80797c745be9e669a37fcd82d2c305d91fff82db28a2ee94edb47ede5",
+    "commit": "8de6659560984a2bcd12eee1cd6dc7fe6345d4bc"
   },
   {
     "branch": "jax-madrl-posvcs",
     "algorithm": "Lift-cost constrained MAPPO + VIME",
     "seed": 709811,
     "frames": 251,
+    "gif_frames": 80,
     "checkpoint": "release/indoor/balanced/best.npz",
     "frames_sha256": "911941dfca1f4eab9018abf87fdcbd895cf3566b0a46183e147d6e7b15c048c7",
     "checkpoint_sha256": "2d01fa9c411bfafaa7450a46e02981e12c6ed73825b822bec48460d4c2a43a64",
@@ -234,13 +267,15 @@
     "html_sha256": "0fd2f640c48542b7981772c369570e6b774af859e35fa8fd8aa280e955bfdbaf",
     "video_sha256": "0046837492c2c13f3b336fa1e3548a186514d6cd52d9dde2a7d4852da51e668f",
     "poster_sha256": "122dfc2743aaaa26989d8aa57cf6d71698038333c5ee463314979f6831db2a1a",
-    "commit": "26d2ca4f52dfc5b080a424a7a111b27193180bde"
+    "gif_sha256": "1894ddee8475dd38285c906706a7f79168f113a720c008154a01b1f5776ff68a",
+    "commit": "adaabd85c04313cc1d3a89106c439c7241acc20b"
   },
   {
     "branch": "jax-sims",
     "algorithm": "SIMS · DNC with gated peers and causal popularity",
     "seed": 1,
     "frames": 119,
+    "gif_frames": 80,
     "checkpoint": "experiments/sims/trend/best.npz",
     "frames_sha256": "5a82354287ad9c62c2c2c4dc9637b5af9ec6addc078dd8340fcbf9eb7dc03cdc",
     "checkpoint_sha256": "273b6c8b196af5c998b45e636ea5be0790b3554c7193d23c531d79e6937d1307",
@@ -248,13 +283,15 @@
     "html_sha256": "d029d8de24fdafb7f18622a5ff6e199b21a7b8957a463ff74b15db0facdda4d2",
     "video_sha256": "8931b2fa92f74fb35cb1120df9692d48252d309a939244da8f39151a84949c82",
     "poster_sha256": "5e97ae5bd0016c19d3563b41a65cab6cccfb5b0890840e1d8ce3f673e445292b",
-    "commit": "269496ede53ac9a4e76c198095653e784b299b95"
+    "gif_sha256": "009db37f4a13e6692afdbe49a8c06891ff76650c655274bd87bb892b13d1cf2c",
+    "commit": "8a7ca73619a12ea50ccba639e18c3222d14e2442"
   },
   {
     "branch": "jax-time-aware-location-prediction",
     "algorithm": "t-LocPred + first-visit calendar attention",
     "seed": 31,
     "frames": 22,
+    "gif_frames": 22,
     "checkpoint": "experiments/location/calendar/best.npz",
     "frames_sha256": "f9de967178bb8030613e0d1041108be05294218a5bed626795fd814c26db6129",
     "checkpoint_sha256": "b75c5af13d8c0c1c54ce8f848416797af916099f8565538a659ff1b4a961a836",
@@ -262,6 +299,7 @@
     "html_sha256": "96fa197e7bf93d764f9d87118f27c0b4037c59c1d8b2c12dac61c8196f8ab53c",
     "video_sha256": "684fbfc842b3a5dbe3db7d5252718a6b217fb477343ea28ba41ec8bda2226892",
     "poster_sha256": "bb15cbd66d0f3504f31082ead346d438b99c20f0182bec7cdc61b1dd0f52865a",
-    "commit": "aa4bdf49b723af08f30154d44e029fa7fb7d0f9c"
+    "gif_sha256": "36b3647e3b33143765620cd9176ff353bc5c82527f37b0538acf50d2975cd748",
+    "commit": "070b5b0b24be9b600e9d37db5395f70ab0a3911e"
   }
 ]

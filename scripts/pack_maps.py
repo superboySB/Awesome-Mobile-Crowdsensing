@@ -64,11 +64,11 @@ def pack(source, output, archive):
         folder = output / key
         folder.mkdir(parents=True, exist_ok=True)
         src = root / "showcase" / variant
-        for name in ("replay.html", "replay.mp4", "poster.jpg", "trace.json", "recording.json"):
+        for name in ("replay.html", "replay.mp4", "replay.gif", "poster.jpg", "trace.json", "recording.json"):
             paths.append(folder / name)
             shutil.copyfile(src / name, paths[-1])
         cards.append(f"""<article><a href="{key}/replay.html">
-<img src="{key}/poster.jpg" alt="{escape(title)}"></a>
+<img loading="lazy" src="{key}/replay.gif" alt="{escape(title)}"></a>
 <section><h2>{escape(title)}</h2><p>{escape(desc)}</p>
 <nav><a href="{key}/replay.html">交互回放</a><a href="{key}/replay.mp4">MP4</a>
 <a href="{key}/trace.json">{info['frames']} 帧数据</a></nav></section></article>""")

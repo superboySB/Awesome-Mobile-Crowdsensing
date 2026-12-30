@@ -6,25 +6,30 @@
 
 在路网 0 的 512 局配对评测中，**4 机 4 车**通过协同派单和 MA-BPTT 长训，将应急响应率由 **96.60% 提到 99.00%**，含未响应请求的平均等待从 **7.99 步降到 4.34 步**。新策略按三个训练种子等权平均。[队形迁移、封路与电池对照](#5-实测与边界) · [逐局结果](release/report/convoy.md)
 
-[![4 机 4 车在封路和低电量下的同场对照，左侧启用返航，右侧由模型自行决定](showcase/poster.jpg)](showcase/replay.mp4)
+[![4 机 4 车在封路和低电量下的同场对照，左侧启用返航，右侧由模型自行决定](showcase/replay.gif)](showcase/replay.mp4)
 
 这段[实录 MP4](showcase/replay.mp4)来自路网 2 的一次低电量测试。双方使用相同的长训权重、4 机 4 车、8 个子信道和 160 kJ 初始电量。左侧允许低电量控制器接管返航。右侧完全由模型决定是否充电。[离线交互回放](showcase/replay.html)可选六个对照，支持逐步查看充电、航迹、通信与响应。[动作与权重哈希](showcase/trace.json) · [GeoJSON](showcase/replay.geojson) · [场景与统计口径](docs/convoy.md)
 
 这局开返航后响应 **21/21**，结束时无设备耗尽电量。关闭返航后响应 **12/21**，有 5 台设备耗尽。持续工作使全队耗电从 1,043.6 增至 1,499.6 kJ。单局用于检查行为，平均效果见 [512 局配对评测](#5-实测与边界)。
 
-另有 [6 机 3 车的 MA-BPTT 与 MAPPO 对照](showcase/6d3c/replay.mp4)和 [8 机 8 车的专训与迁移对照](showcase/8d8c/replay.mp4)。早期的[双机双车实验](#双机双车与算法对照)、[四机四车通信实验](#编队实验)和[封路实验](#完整链路与封路测试)保留了各自的权重和逐局报告。各节的场景和训练预算不同。
+早期的[双机双车实验](#双机双车与算法对照)、[四机四车通信实验](#编队实验)和[封路实验](#完整链路与封路测试)保留了各自的权重和逐局报告。各节的场景和训练预算不同。
 
 ### 在街道、校园和楼层上看策略
 
-下载任一 HTML 后在浏览器离线打开。主线地图可同步缩放、拖动和切换策略。打开“人流轨迹”看移动用户，关闭“底图”看车辆真正能走的道路。红色虚线标记 KAIST 封路，蓝色和紫色虚线分别表示成功采集与中继。
+动图从对应录屏中等间隔抽帧，点击可打开完整 MP4。下载任一 HTML 后在浏览器离线打开。主线地图可同步缩放、拖动和切换策略。打开“人流轨迹”看移动用户，关闭“底图”看车辆真正能走的道路。红色虚线标记 KAIST 封路，蓝色和紫色虚线分别表示成功采集与中继。
 
 | 旧金山 · 4 机 4 车和 536 名移动用户 | NCSU · 双机双车分配中继 |
 |---|---|
-| [![旧金山市政路网，左栏为专训策略，右栏为直接迁移](showcase/sf/poster.jpg)](showcase/sf/replay.mp4) | [![hi-MADRL 在真实道路上分配中继和采集任务](docs/previews/jax-hi-madrl.jpg)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-hi-madrl/showcase/replay.mp4) |
+| [![旧金山市政路网，左栏为专训策略，右栏为直接迁移](showcase/sf/replay.gif)](showcase/sf/replay.mp4) | [![hi-MADRL 在真实道路上分配中继和采集任务](docs/previews/jax-hi-madrl.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-hi-madrl/showcase/replay.mp4) |
 | [MP4](showcase/sf/replay.mp4) · [交互地图](showcase/sf/replay.html) · [轨迹和连线](showcase/sf/replay.geojson) · [路网训练与评测](#旧金山市政路网) | [MP4](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-hi-madrl/showcase/replay.mp4) · [交互地图](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-hi-madrl/showcase/replay.html) · [NCSU 与 Purdue 复现](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-hi-madrl) |
 | **KAIST · 旋转视角查看四个高度层和模拟楼体** | **Site 2 · 双楼层巡检和电梯换层** |
-| [![DisasterVC 的 KAIST 地面和合成楼体](docs/previews/jax-drl-disastervc.jpg)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-disastervc/showcase/replay.mp4) | [![PosVCS 的 F3 和 F4 同步楼层图](docs/previews/jax-madrl-posvcs.jpg)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-madrl-posvcs/showcase/replay.mp4) |
+| [![DisasterVC 的 KAIST 地面和合成楼体](docs/previews/jax-drl-disastervc.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-disastervc/showcase/replay.mp4) | [![PosVCS 的 F3 和 F4 同步楼层图](docs/previews/jax-madrl-posvcs.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-madrl-posvcs/showcase/replay.mp4) |
 | [MP4](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-disastervc/showcase/replay.mp4) · [可旋转场景](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-disastervc/showcase/replay.html) | [MP4](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-madrl-posvcs/showcase/replay.mp4) · [双层平面图](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-madrl-posvcs/showcase/replay.html) |
+
+| KAIST · 6 机 3 车，同队形算法对照 | KAIST · 8 机 8 车，跨队形迁移 |
+|---|---|
+| [![6 机 3 车的 MA-BPTT 与 MAPPO 飞行和采集轨迹](showcase/6d3c/replay.gif)](showcase/6d3c/replay.mp4) | [![8 机 8 车的专训与迁移轨迹](showcase/8d8c/replay.gif)](showcase/8d8c/replay.mp4) |
+| [MP4](showcase/6d3c/replay.mp4) · [交互地图](showcase/6d3c/replay.html) | [MP4](showcase/8d8c/replay.mp4) · [交互地图](showcase/8d8c/replay.html) |
 
 **MovingPandas 和 Folium 的工作现在分为三步。** [NumPy 轨迹表](mcs/tracks.py)按 ID 和时间戳整理数据并计算分段速度，[JAX 仿真](mcs/world.py)执行动作和采集，[离线地图](mcs/atlas.py)和[时间播放器](mcs/replay.py)显示策略并导出 GeoJSON。[各任务地图说明](docs/maps.md)列出坐标来源、真实道路约束、归一化参照、室内平面图和原生栅格场景。
 
@@ -279,7 +284,11 @@ BACKEND=gpu GPU=0 ./mcs-docker -m mcs train --algo mabptt --team-pg 8 \
 
 PG8 相比 MAPPO 平均多响应 5.26 个百分点，等待缩短 5.02 步，少用 70.7 kJ。与贪心相比仍多用约 26% 电。PG8 每步成功更新的常规用户占 7.75%，接近 8 个子信道的容量限制。[配对估计](release/report/fleet/comparison.json)先按场景取三种子的均值，再从 256 个场景有放回抽样 10,000 次，响应率差的 95% 区间为 4.71 至 5.82 个百分点。该区间只描述这些固定模型在本场景分布上的差异。[逐局数据](release/report/fleet/episodes.csv) · [复算代码](mcs/fleet.py) · [训练日志](release/fleet)
 
-![四机四车在路网约束下的 MAPPO 和 PG8 轨迹](release/report/fleet/replay.svg)
+[![四机四车在路网约束下的 MAPPO 和 PG8 轨迹](release/report/fleet/replay.gif)](release/report/fleet/replay.mp4)
+
+[历史编队实验 MP4](release/report/fleet/replay.mp4) · [交互回放](release/report/fleet/replay.html) · [终局图](release/report/fleet/replay.svg) · [录屏清单](release/report/fleet/recording.json)
+
+这段录屏使用原实验保存在 HTML 中的 121 帧轨迹。构建录屏镜像后，执行 `scripts/record.sh report release/report/fleet runs/fleet-movie` 即可重录。
 
 **迁移和算法选择。** [双机双车路网](release/report/road-pg8/summary.json)上，PG8 把 MAPPO 的响应率从 74.4% 提到 85.1%，AoI 从 4.23 升至 4.73 步。[旧金山四机四车](release/report/sf-pg8/summary.json)上，MAPPO 的 AoI 为 16.99、响应率 78.7%，优于 PG8 的 18.10 和 75.5%。[同步 A2C](release/report/a2c/summary.json)按种子 31 在 KAIST 基础场景训练 3000 轮，AoI 3.71 步，响应率 71.6%，可用 `scripts/train_suite.sh a2c` 复训。
 
@@ -365,7 +374,7 @@ scripts/check_branches.sh all
 [批量检查脚本](scripts/check_branches.sh)使用[固定提交清单](scripts/branches.tsv)逐项解包到 `runs/branch-checks/session.*/` 下的新目录。可用 `CHECK_ROOT` 指定数据盘目录，用 `CHECK_JOBS=2` 同时核查两项。外部输入由相应的 Docker 下载脚本获取。脚本不会切换当前工作树或重新训练。
 
 1. 逐文件比对共用模拟器、学习器、底图和道路数据，执行各分支专用测试和发布校验。
-2. 从该任务的权重重新推理，逐字节比对 `showcase/trace.json` 和 `showcase/replay.html`。另行复算 UCS 旧金山回放。检查视频和缩略图与[发布记录](docs/recordings.json)一致。
+2. 从该任务的权重重新推理，逐字节比对 `showcase/trace.json` 和 `showcase/replay.html`。另行复算 UCS 旧金山回放。逐帧解码 GIF 并验证循环、时长和画面变化。检查视频、动图和封面与[发布记录](docs/recordings.json)一致。
 3. 跨分支检查模型、逐帧数据、HTML、MP4、缩略图是否重复。任一重复都会失败。通过后打开命令末尾打印的 `index.html`，即可离线浏览全部回放。
 
 ### 打包可直接打开的离线地图合集
@@ -379,6 +388,6 @@ session=$(ls -td runs/branch-checks/session.*/ | head -1)
 
 打开 `runs/map-replays/index.html`，或将 `runs/map-replays.zip` 完整解压后打开其中的 `index.html`。每个场景都有交互地图、录屏、原始帧和录制校验值。无需网页服务器。北京的局部图保留在 [UCS 分支](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ucs-aoi-threshold)，地图合集选用该分支的旧金山回放。
 
-各分支还提供独立的 `./replay-task` 和 `scripts/record.sh`。重录时容器里的 Chromium 操作页面时间轴，FFmpeg 编码输出。长轨迹保留全量数据，视频最多抽取 181 帧。换浏览器版本或编解码器可能改变视频字节。
+各分支还提供独立的 `./replay-task` 和 `scripts/record.sh`。重录时容器里的 Chromium 操作页面时间轴，FFmpeg 编码输出。长轨迹保留全量数据，视频最多抽取 181 帧。README 的循环 GIF 最多保留 80 帧，六个采集任务跳过完成后的静止尾段。完整 MP4 保留原始录制时长。可执行 `scripts/record.sh preview showcase runs/preview` 直接从发布的 MP4 重新生成动图。换浏览器版本或编解码器可能改变视频字节。
 
 另有两个项目未纳入训练清单。[Cadre](https://github.com/BIT-MCS/Cadre) 面向 CARLA 视觉驾驶，依赖独立模拟器与感知模型，未用路网质点控制代替驾驶测试。[U21A20519](https://github.com/BIT-MCS/U21A20519) 是成果展示网站。预测分支单独评测，未把它们的预测引入主线策略或合并统计成绩。

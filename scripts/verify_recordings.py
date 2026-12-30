@@ -16,8 +16,8 @@ def gallery_markdown(entries):
         "# 18 项实验录屏",
         "",
         (
-            "点击图片打开对应提交的 MP4。HTML 下载后可离线逐帧检查。列出的帧数是完整推理记录长度，"
-            "长序列的 MP4 最多取 181 帧。每张缩略图都取自同一段视频的实际浏览器画面。"
+            "点击动图打开对应提交的 MP4。HTML 下载后可离线逐帧检查。列出的帧数是完整推理记录长度，"
+            "长序列的 MP4 最多取 181 帧。循环预览从同一视频中等间隔取帧，部分任务省去采集结束后的等待。"
         ),
         "",
         (
@@ -34,7 +34,7 @@ def gallery_markdown(entries):
             head = f"{REPO}/blob/{commit}"
             media = head + "/showcase"
             titles.append(f"[{name}]({head}/README.md)")
-            pictures.append(f"[![{name}](previews/{name}.jpg)]({media}/replay.mp4)")
+            pictures.append(f"[![{name}](previews/{name}.gif)]({media}/replay.mp4)")
             actions.append(
                 f"{item['frames']} 帧 · [MP4]({media}/replay.mp4) · [HTML]({media}/replay.html)"
                 f" · [轨迹]({media}/trace.json) · [模型]({head}/{item['checkpoint']})"
@@ -56,7 +56,7 @@ def gallery(root, folders, entries):
         path = quote(directory) + "/showcase"
         extra = f' · <a href="{path}/sf/replay.html">旧金山</a>' if "sf" in item else ""
         cards.append(f"""<article>
-<a href="{path}/replay.html"><img loading="lazy" src="{path}/poster.jpg" alt="{task}"></a>
+<a href="{path}/replay.html"><img loading="lazy" src="{path}/replay.gif" alt="{task}"></a>
 <h2>{name}</h2><p>{task} · {item["frames"]} 帧</p>
 <a href="{path}/replay.html">交互回放</a> · <a href="{path}/replay.mp4">MP4</a> ·
 <a href="{path}/trace.json">原始记录</a>{extra}
@@ -112,15 +112,17 @@ def main():
             previews = args.root / "previews"
             previews.mkdir(exist_ok=True)
             for name in folders:
-                image = args.root / name / "showcase/poster.jpg"
-                (previews / f"{name}.jpg").write_bytes(image.read_bytes())
+                for asset, suffix in (("poster.jpg", "jpg"), ("replay.gif", "gif")):
+                    image = args.root / name / "showcase" / asset
+                    (previews / f"{name}.{suffix}").write_bytes(image.read_bytes())
     else:
         recorded = {x["branch"]: x for x in json.loads(index.read_text())}
         for entry in entries:
             if recorded.get(entry["branch"]) != entry:
                 raise ValueError(f"Published metadata differs for {entry['branch']}")
-            if sha256(Path("docs/previews") / (entry["branch"] + ".jpg")) != entry["poster_sha256"]:
-                raise ValueError(f"Wrong preview for {entry['branch']}")
+            for suffix, field in ((".jpg", "poster_sha256"), (".gif", "gif_sha256")):
+                if sha256(Path("docs/previews") / (entry["branch"] + suffix)) != entry[field]:
+                    raise ValueError(f"Wrong preview for {entry['branch']}")
         if args.branch == "all" and Path("docs/gallery.md").read_text() != gallery_markdown(entries):
             raise ValueError("Gallery does not match the published versions")
     gallery(args.root, folders, entries)
