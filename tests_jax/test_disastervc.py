@@ -146,3 +146,22 @@ def test_recorded_trial_and_replay(game, tmp_path):
     page = (tmp_path / "replay.html").read_text()
     data = json.loads(page.split("const data=")[1].split(", $=")[0])
     assert len(data["runs"]["frontier"]["pos"]) == 81 and data["roads"]
+
+
+def test_domain_randomization_consistent_geometry_and_shadow(game):
+    bank = learn.layout_bank(game, 2)
+    other = learn.select_layout(game, bank, 1)
+    expected = scene.Scene(scene.Config(terrain_seed=22))
+    for k in ["wall", "occupied", "snr"]:
+        np.testing.assert_array_equal(getattr(other, k), getattr(expected, k))
+    assert np.any(np.asarray(game.snr) != np.asarray(other.snr))
+
+
+def test_temporal_preview_matches_recorded_policy():
+    from pathlib import Path
+
+    from mcs.verify import verify
+
+    verify(Path("showcase"))
+    row = json.loads(Path("showcase/trace.json").read_text())
+    assert row["selected"] == 2940 and len(row["frames"]) == 81

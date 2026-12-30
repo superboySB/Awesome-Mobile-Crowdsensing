@@ -21,7 +21,7 @@ def restore(path):
     sha = digest(path / "best.npz")
     if sha != json.loads((path / "timing.json").read_text())["best_sha256"]:
         raise ValueError("Unexpected checkpoint digest")
-    initial = network.init(jax.random.key(cfg["seed"]), scene.drones)
+    initial = network.init(jax.random.key(cfg["seed"]), scene.drones, cfg.get("gain_bias", 0.0))
     params = load(path / "best.npz", initial)
     with np.load(path / "best.npz", allow_pickle=False) as data:
         block = int(data["step"])

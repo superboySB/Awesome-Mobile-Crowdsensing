@@ -1,6 +1,7 @@
 """Off-policy learning with frozen target logits and cyclic experience reuse."""
 
-from dataclasses import dataclass
+from copy import copy
+from dataclasses import dataclass, replace
 
 import jax
 import jax.numpy as j
@@ -24,8 +25,12 @@ class Training:
     entropy: float = 0.01
     every: int = 20
     validation: int = 32
+    layouts: int = 1
+    gain_bias: float = 0.0
 
     def __post_init__(self):
+        if not 1 <= self.layouts <= 64:
+            raise ValueError("Choose 1 to 64 training layouts")
         if (
             min(self.blocks, self.batch, self.visits, self.slots, self.lr, self.every, self.validation)
             <= 0
@@ -102,8 +107,25 @@ def objective(p, data, cfg):
     }
 
 
+def layout_bank(game, count):
+    """Cache the matching obstruction grid and propagation table for every layout."""
+    variants = [game] + [
+        type(game)(replace(game.c, terrain_seed=game.c.terrain_seed + i)) for i in range(1, count)
+    ]
+    return tuple(
+        j.stack([getattr(env, name) for env in variants]) for name in ("wall", "occupied", "snr")
+    )
+
+
+def select_layout(game, bank, index):
+    env = copy(game)
+    env.wall, env.occupied, env.snr = (v[index] for v in bank)
+    return env
+
+
 def build(game, cfg):
-    p = network.init(jax.random.key(cfg.seed), game.c.drones)
+    bank = layout_bank(game, cfg.layouts) if cfg.layouts > 1 else None
+    p = network.init(jax.random.key(cfg.seed), game.c.drones, cfg.gain_bias)
     opt = optax.chain(
         optax.clip_by_global_norm(0.5),
         optax.adam(optax.linear_schedule(cfg.lr, 0.15 * cfg.lr, cfg.blocks * cfg.visits * cfg.slots)),
@@ -121,13 +143,21 @@ def build(game, cfg):
         # A round fills one slot, updates once, then moves to the next slot.
         # Later passes revisit these exact samples in the same cyclic order.
         frozen = state[0]
-        starts = jax.vmap(game.reset)(jax.random.split(key, cfg.batch))
+        domain = game
+        if bank is not None:
+            k0, k1, key = jax.random.split(key, 3)
+            # Rehearse the deployment layout on 1/3 of blocks.
+            index = j.where(
+                jax.random.uniform(k0) < 1.0 / 3, 0, jax.random.randint(k1, (), 1, cfg.layouts)
+            )
+            domain = select_layout(game, bank, index)
+        starts = jax.vmap(domain.reset)(jax.random.split(key, cfg.batch))
 
         def insert(carry, i):
             state, env = carry
             keys = jax.random.split(jax.random.fold_in(key, i + 100), cfg.batch)
             env, tape = rollout.rollout(
-                game, state[2], frozen, cfg.heads, env, keys, steps, i == cfg.slots - 1
+                domain, state[2], frozen, cfg.heads, env, keys, steps, i == cfg.slots - 1
             )
             state, terms = learn(state, tape)
             return (state, env), (tape, terms)

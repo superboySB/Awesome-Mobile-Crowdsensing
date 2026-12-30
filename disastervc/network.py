@@ -10,7 +10,7 @@ WIDTH = 32
 HIDDEN = 64
 
 
-def init(key, drones):
+def init(key, drones, gain_bias=0.0):
     keys = iter(jax.random.split(key, 18))
 
     def kernel(dims, scale=1.0):
@@ -22,7 +22,7 @@ def init(key, drones):
     def fc(m, n, g=1.0):
         return kernel((m, n), g), j.zeros(n)
 
-    return {
+    params = {
         "conv": (kernel((3, 3, 3, 3, 8), 1.4), kernel((3, 3, 3, 8, WIDTH), 1.4)),
         "qkv": fc(WIDTH, WIDTH * 3),
         "project": fc(WIDTH, WIDTH),
@@ -34,6 +34,9 @@ def init(key, drones):
         "score": fc(WIDTH, 1, 0.1),
         "pc": fc(HIDDEN, drones * CELLS * (ACTIONS + 1), 0.1),
     }
+    if gain_bias:
+        params["shortcut"] = j.array([gain_bias, 0.2, 0.0, 0.0, 0.6, 0.0, 0.0, 0.0, 0.0], j.float32)
+    return params
 
 
 def linear(p, x):
@@ -69,6 +72,8 @@ def forward(p, obs, heads):
     gate = linear(p["gate"], z).reshape(n, d, 1, WIDTH)
     candidates = j.tanh(gate + linear(p["candidate"], x))
     logits = logits + linear(p["score"], candidates)[..., 0]
+    if "shortcut" in p:
+        logits += x @ p["shortcut"]
     return j.where(valid, logits, -1e8), linear(p["critic"], z)[:, 0], z
 
 

@@ -2,7 +2,7 @@
 
 import csv
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from time import perf_counter
 
 import jax
@@ -21,6 +21,16 @@ def train(game, cfg, out, resume=False, until=None):
         raise ValueError("Requested stopping point is outside the schedule")
     state, update = learn.build(game, cfg)
     evaluator = rollout.evaluator(game, cfg.heads)
+    checks = (
+        [
+            rollout.evaluator(
+                type(game)(replace(game.c, terrain_seed=game.c.terrain_seed + i)), cfg.heads
+            )
+            for i in (101, 102, 103)
+        ]
+        if cfg.layouts > 1
+        else []
+    )
     keys = paired_keys(80317, cfg.validation)
     key = jax.random.key(cfg.seed + 1024)
     out.mkdir(parents=True, exist_ok=resume)
@@ -60,8 +70,15 @@ def train(game, cfg, out, resume=False, until=None):
             row.update({k: float(v.mean(dtype=np.float64)) for k, v in scores.items()})
             if not np.isfinite(list(row.values())).all():
                 raise FloatingPointError(row)
-            if row["efficiency"] > score:
-                score = row["efficiency"]
+            selection = row["efficiency"]
+            if checks:
+                row["novel"] = float(
+                    np.mean([float(check(state[0], keys)["efficiency"].mean()) for check in checks])
+                )
+                selection = 0.5 * (selection + row["novel"])
+                row["selection"] = selection
+            if selection > score:
+                score = selection
                 save(best, state[0], step=i, score=score)
             rows.append(row)
             with path.with_suffix(".tmp").open("w") as f:
