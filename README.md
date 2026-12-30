@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+[旧金山地图录屏](showcase/sf/replay.mp4) · [切换地理参照和局部坐标](showcase/sf/replay.html)。北京保留原始局部图。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 三架无人机在北京和旧金山的固定点位之间调度。每个 20 秒时隙同时用于飞行和收包，连续超过 2,000 秒未服务的队列会增加惩罚。
 
 [![UCS · 三机 FIFO 采集与时限控制的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
@@ -14,7 +16,7 @@
 
 [![旧金山第 164 步的归一化地理参照、收包量和超时队列](showcase/sf/preview.svg)](showcase/sf/replay.html)
 
-[下载旧金山交互回放](showcase/sf/replay.html) · [逐帧数据](showcase/sf/trace.json) · [旧金山权重](release/deadline/sf/best.npz) · [配对测试逐局结果](release/deadline/sf/episodes.csv)
+[旧金山录屏 MP4](showcase/sf/replay.mp4) · [下载旧金山交互回放](showcase/sf/replay.html) · [逐帧数据](showcase/sf/trace.json) · [旧金山权重](release/deadline/sf/best.npz) · [配对测试逐局结果](release/deadline/sf/episodes.csv)
 
 图为旧金山标准起点第 0 局第 164 步。3 架无人机本步成功传输 104 包，还有 18 个队列超时。这一局最终加权 AoI-bar 为 **28.85**，收包率为 **93.45%**。时间轴保留初始状态和全部 240 步。下载 HTML 离线打开，可拖动平移、滚轮缩放、切换禁飞区与采集图层。用坐标系下拉菜单比较同一时刻的两种视图。
 
