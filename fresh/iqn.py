@@ -73,9 +73,10 @@ def starts(key, n, jitter=True):
     return task.CENTER + offset @ j.array([40, 1])
 
 
-def rollout(tab, net, key, epsilon, n=2, method="iqn", jitter=True, trace=False):
+def rollout(tab, net, key, epsilon, n=2, method="iqn", jitter=True, trace=False, age_cost=0.0, start=None):
     init_key, rng = jax.random.split(key)
-    start = starts(init_key, n, jitter)
+    if start is None:
+        start = starts(init_key, n, jitter)
     age = j.ones(len(tab.nodes))
     memory = (j.zeros(HIDDEN), j.zeros(HIDDEN))
     direction = j.stack((j.cos(2 * j.pi * j.arange(n) / n), j.sin(2 * j.pi * j.arange(n) / n)), -1)
@@ -102,6 +103,10 @@ def rollout(tab, net, key, epsilon, n=2, method="iqn", jitter=True, trace=False)
         if trace:
             row = (nxt, hits, spent)
         else:
+            if age_cost:
+                # A dense holding cost complements the difference reward.
+                # Centering at 15 is a constant over the fixed horizon.
+                reward -= age_cost * (nxt[1].mean() - 15)
             row = (x.astype(j.float16), command, reward, memory)
         return (*nxt, memory_next), (info, row)
 
@@ -111,8 +116,15 @@ def rollout(tab, net, key, epsilon, n=2, method="iqn", jitter=True, trace=False)
     return stats, rows
 
 
-def loss_fn(net, target, samples, key, weights):
-    x, act, reward, init_mem = samples
+def two_step(reward, terminal, boot, gamma=0.99):
+    live = ~terminal[:, :LENGTH]
+    r = reward[:, :LENGTH] + gamma * live * reward[:, 1 : LENGTH + 1]
+    keep = live & ~terminal[:, 1 : LENGTH + 1]
+    return r[..., None, None] + gamma**2 * keep[..., None, None] * boot
+
+
+def loss_fn(net, target, samples, key, weights, legacy=False):
+    x, act, reward, init_mem, terminal = samples
     x = x.astype(j.float32)
     carry = jax.tree.map(lambda v: v[:, 0], init_mem)
 
@@ -124,22 +136,25 @@ def loss_fn(net, target, samples, key, weights):
     zt = solve(target)
     k1, k2 = jax.random.split(key)
     shape = (len(x), LENGTH, NQ)
-    quant = jax.random.uniform(k1, shape)
+
+    def draw(key):
+        raw = jax.random.uniform(key, shape)
+        return raw if legacy else (raw + j.arange(NQ)) / NQ
+
+    quant = draw(k1)
     pred = quantiles(net, z[:, :LENGTH], quant)
     output = j.take_along_axis(pred, act[:, :LENGTH, ..., None, None], -2).squeeze(-2)
     best = j.argmax(j.where(x[:, NSTEP:, ..., -1] > 0, q_mean(net, z[:, NSTEP:]), -j.inf), -1)
-    targets = quantiles(target, zt[:, NSTEP:], jax.random.uniform(k2, shape))
+    targets = quantiles(target, zt[:, NSTEP:], draw(k2))
     boot = j.take_along_axis(targets, best[..., None, None], -2).squeeze(-2)
-    gamma = 0.99
-    r = reward[:, :LENGTH] + gamma * reward[:, 1 : LENGTH + 1]
-    returns = jax.lax.stop_gradient(r[..., None, None] + gamma**2 * boot)
+    returns = jax.lax.stop_gradient(two_step(reward, terminal, boot))
     delta = returns[..., None, :] - output[..., None]
     w = j.abs(quant[:, :, None, :, None] - (delta < 0))
     objective = (w * optax.huber_loss(delta)).mean((1, 2, 3, 4))
     return (objective * weights).mean(), j.abs(delta).mean((1, 2, 3, 4))
 
 
-def learner(tab, seed, n=2, actors=32, minibatch=32, repeats=32, size=4096):
+def learner(tab, seed, n=2, actors=32, minibatch=32, repeats=32, size=4096, age_cost=0.0, legacy=False):
     net = init(seed)
     opt = optax.chain(optax.clip_by_global_norm(10), optax.adam(5e-4, eps=1e-5))
     eps = j.maximum(0.001, 0.4 ** (1 + 7 * j.linspace(0, 1, actors)))
@@ -149,17 +164,25 @@ def learner(tab, seed, n=2, actors=32, minibatch=32, repeats=32, size=4096):
     if incoming > size:
         raise ValueError("Increase replay buffer or reduce actors")
     spec = jax.eval_shape(lambda: rollout(tab, net, jax.random.key(0), 0.0, n))[1]
-    empty = jax.tree.map(lambda v: j.zeros((size, seq, *v.shape[1:]), v.dtype), spec)
+    empty = (
+        *jax.tree.map(lambda v: j.zeros((size, seq, *v.shape[1:]), v.dtype), spec),
+        j.zeros((size, seq), bool),
+    )
     initial = (net, jax.tree.map(j.copy, net), opt.init(net), empty, j.zeros(size), j.array(0))
 
     @partial(jax.jit, donate_argnums=(0,))
     def train(state, key):
         net, target, os, replay, priority, pointer = state
         ks, kr, ku = jax.random.split(key, 3)
-        stats, data = jax.vmap(lambda k, e: rollout(tab, net, k, e, n))(jax.random.split(ks, actors), eps)
+        stats, data = jax.vmap(lambda k, e: rollout(tab, net, k, e, n, age_cost=age_cost))(
+            jax.random.split(ks, actors), eps
+        )
+        data = (*data, j.broadcast_to(j.arange(task.H) == task.H - 1, (actors, task.H)))
         # Draw a different time offset in each of the 20 strata per actor.
-        starts = (jax.random.uniform(kr, (actors, chunk)) + j.arange(chunk)) * (task.H - seq + 1) / chunk
-        times = starts.astype(j.int32)[..., None] + j.arange(seq)
+        support = task.H - (seq if legacy else LENGTH) + 1
+        starts = (jax.random.uniform(kr, (actors, chunk)) + j.arange(chunk)) * support / chunk
+        # Only the bootstrap suffix can reach beyond the terminal transition.
+        times = j.minimum(starts.astype(j.int32)[..., None] + j.arange(seq), task.H - 1)
         index = (pointer + j.arange(incoming)) % size
 
         def insert(buf, v):
@@ -177,7 +200,7 @@ def learner(tab, seed, n=2, actors=32, minibatch=32, repeats=32, size=4096):
             batch = jax.tree.map(lambda b: b[ids], replay)
             weights = j.maximum(0.001, mass[ids]) ** (-0.4)
             (value, err), grad = jax.value_and_grad(loss_fn, has_aux=True)(
-                net, target, batch, kt, weights / weights.max()
+                net, target, batch, kt, weights / weights.max(), legacy
             )
             change, os = opt.update(grad, os)
             net = optax.apply_updates(net, change)

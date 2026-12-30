@@ -1,0 +1,14 @@
+{
+  "seed": 73,
+  "age_cost": 0.015,
+  "actors": 32,
+  "rounds": 4000,
+  "antennas": 10,
+  "packet": 5.0,
+  "uavs": 2,
+  "count": 256,
+  "device": "NVIDIA RTX PRO 5000 72GB Blackwell",
+  "sha256": "14a388841d5b6b0090d760e891db3e96bc82ed0a5f98c2e834e90e826729f2d2",
+  "seconds": 845.742551362142,
+  "frames": 32000000
+}

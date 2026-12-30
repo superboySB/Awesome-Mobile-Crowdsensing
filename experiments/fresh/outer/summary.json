@@ -1,0 +1,48 @@
+{
+  "seed": 84124,
+  "center_grid_overlap": {
+    "distinct_training": 625,
+    "distinct_validation": 31,
+    "distinct_test": 114,
+    "test_in_training": 114,
+    "test_in_validation": 5,
+    "center_seen": true
+  },
+  "sha256": "14a388841d5b6b0090d760e891db3e96bc82ed0a5f98c2e834e90e826729f2d2",
+  "previous_sha256": "32bac7f9d9e57f9cc112dc640fcdde5d223528aab974d5ea2cba64031d30e277",
+  "n": 128,
+  "methods": {
+    "iqn": {
+      "aoi": 14.127902030944824,
+      "energy": 1008.1817626953125,
+      "coverage": 0.05234203860163689,
+      "collisions": 0.0,
+      "delta": 0.0,
+      "paired_se": 0.0
+    },
+    "previous": {
+      "aoi": 14.304784774780273,
+      "energy": 1000.9921264648438,
+      "coverage": 0.05424951761960983,
+      "collisions": 0.0,
+      "delta": -0.1768771857023239,
+      "paired_se": 0.026062307201011062
+    },
+    "greedy": {
+      "aoi": 21.578805923461914,
+      "energy": 997.9432983398438,
+      "coverage": 0.039226073771715164,
+      "collisions": 0.0,
+      "delta": -7.45090389251709,
+      "paired_se": 0.3858139371426644
+    },
+    "random": {
+      "aoi": 53.29790496826172,
+      "energy": 970.0155639648438,
+      "coverage": 0.05447375774383545,
+      "collisions": 0.0,
+      "delta": -39.17000198364258,
+      "paired_se": 0.6066578178088972
+    }
+  }
+}

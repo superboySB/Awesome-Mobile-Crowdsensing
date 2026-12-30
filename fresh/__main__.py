@@ -23,7 +23,9 @@ def evaluate(tab, model, seed, worlds, n, method="iqn"):
 def fit(args, tab):
     out = args.out
     out.mkdir(parents=True, exist_ok=False)
-    state, step = iqn.learner(tab, args.seed, args.uavs, args.actors)
+    state, step = iqn.learner(
+        tab, args.seed, args.uavs, args.actors, age_cost=args.age_cost, legacy=args.legacy_update
+    )
     keys = jax.random.split(jax.random.key(90213), 32)
 
     @jax.jit
@@ -55,6 +57,8 @@ def fit(args, tab):
         out / "config.json",
         {
             "seed": args.seed,
+            "age_cost": args.age_cost,
+            "legacy_update": args.legacy_update,
             "actors": args.actors,
             "rounds": args.rounds,
             "antennas": args.antennas,
@@ -128,7 +132,7 @@ def test(args, tab):
         np.savetxt(out / f"{method}.csv", batch, delimiter=",", header="aoi,energy,coverage,collisions")
         data[method] = {"canonical": np.asarray(summary).tolist(), "perturbed": batch.mean(0).tolist()}
         print(method, data[method])
-        if args.replay:
+        if args.compare:
             videos.append(convert(tab, method, tape))
     train.write_json(
         out / "summary.json",
@@ -141,8 +145,25 @@ def test(args, tab):
             "count": args.count,
         },
     )
+    if args.compare:
+        replay.render(videos, out / "comparison.html")
     if args.replay:
-        replay.render(videos, out / "replay.html")
+        from . import show
+
+        measured = show.episode(tab, net, args.uavs)
+        measured.update(
+            branch=show.BRANCH,
+            algorithm=show.ALGORITHM
+            if Path(show.CHECKPOINT).is_file()
+            and train.digest(args.checkpoint) == train.digest(show.CHECKPOINT)
+            else "RealAoI · recurrent IQN",
+            seed=show.SEED,
+            checkpoint=str(args.checkpoint),
+            sha256=train.digest(args.checkpoint),
+        )
+        show.audit(measured)
+        for name, body in show.render(measured).items():
+            (out / name).write_text(body, encoding="utf8")
 
 
 if __name__ == "__main__":
@@ -157,7 +178,16 @@ if __name__ == "__main__":
     p.add_argument("--packet", type=float, default=5.0)
     p.add_argument("--count", type=int, default=256)
     p.add_argument("--rounds", type=int, default=1500)
+    p.add_argument("--age-cost", type=float, default=0.0, help="Training penalty per step of mean AoI")
+    p.add_argument(
+        "--legacy-update",
+        action="store_true",
+        help="Replicate the earlier 12-step sampler and unstratified quantiles",
+    )
     p.add_argument("--replay", action="store_true")
+    p.add_argument(
+        "--compare", action="store_true", help="Also write the optional generic comparison viewer"
+    )
     args = p.parse_args()
     if min(args.rounds, args.uavs, args.actors) < 1 or (args.command == "test" and not args.checkpoint):
         p.error("Invalid dimensions or missing --checkpoint")
