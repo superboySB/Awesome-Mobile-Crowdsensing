@@ -132,7 +132,11 @@ def observe(w, s, options):
     peer = distance(end[:, :, None] - s.pos)
     same = w.air[:, None] == w.air[None]
     other = j.where(same[:, None], 1e5, peer).min(-1)
-    closest = j.where((same & ~j.eye(c.agents, dtype=bool))[:, None], 1e5, peer).min(-1)
+    # v1 accidentally retained the candidate's distance to its own starting
+    # position and excluded same-role teammates. Old actors expect that input.
+    diagonal = j.eye(c.agents, dtype=bool)
+    exclude = diagonal if c.peers else same & ~diagonal
+    closest = j.where(exclude[:, None], 1e5, peer).min(-1)
     cap = max(c.relay, 1.0)
     linked = ((other <= cap) | ~w.air[:, None]) if w.mixed else j.ones_like(mask)
     zero = j.zeros_like(cost)
