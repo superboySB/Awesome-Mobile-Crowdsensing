@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+在 NCSU 地图上核对实测人群、预测位置和两架飞机的覆盖范围。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 双图网络分别估计人群下一步位置和后续行动价值。两架飞机每 15 秒从 81 个联合动作中选择一个，覆盖到的用户才会刷新信息年龄。
 
 [![GCRL · 预测人群移动并规划无人机采集的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
