@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+在 Stockholm 地图上按日期查看首站分布和预测误差。公开视图使用 8 × 8 汇总。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 查询日期和小时已知，输入来自此前的活跃日与签到记录。模型同时给出 64 × 64 兴趣区域排名和具体地点排名。**15,576 条留出查询的地点首选命中率为 22.72%**，历史频次为 17.48%。首选区域另计，命中率为 24.15%。
 
 ![Gowalla 测试月实测区域、模型首选区域与地点平均倒数排名](showcase/preview.svg)
