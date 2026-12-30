@@ -34,10 +34,13 @@ class Train:
     cnn: int = 0
     nstep: int = 5
     alpha: float = .5
+    local: int = 0
 
     def __post_init__(self):
-        if self.cnn not in (0, 1) or not 1 <= self.nstep <= HORIZON or not 0 <= self.alpha <= 1:
-            raise ValueError("Expected cnn in {0,1}, nstep in [1,500] and alpha in [0,1]")
+        if self.local not in (0, 1) or (self.local and self.cnn != 2):
+            raise ValueError("The local guidance requires both observation scales")
+        if self.cnn not in (0, 1, 2) or not 1 <= self.nstep <= HORIZON or not 0 <= self.alpha <= 1:
+            raise ValueError("Expected cnn in {0,1,2}, nstep in [1,500] and alpha in [0,1]")
         if min(self.rounds, self.worlds, self.batches, self.history, self.batch_size, self.every) < 1:
             raise ValueError("All training counts must be positive")
         if min(self.actor_lr, self.critic_lr, self.link_range) <= 0 or min(self.link_weight, self.imitation) < 0:
@@ -149,7 +152,7 @@ def build(cfg):
 
         def collect(points, key):
             _, history = episode(points, state.actor, key, train=True, sigma=.3 - .25 * frac,
-                                 link_range=cfg.link_range, link_weight=cfg.link_weight)
+                                 link_range=cfg.link_range, link_weight=cfg.link_weight, local=cfg.local)
             return nstep(*history, n=cfg.nstep)
 
         samples = jax.vmap(collect)(scenes, jax.random.split(rollout_key, cfg.worlds))

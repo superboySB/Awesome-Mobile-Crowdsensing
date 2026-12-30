@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( $# > 1 )); then
+  printf 'usage: ./replay-task [output directory]\n' >&2
+  exit 2
+fi
+mkdir -p -- "${1:-runs/replay-check}"
+dest=$(cd -- "${1:-runs/replay-check}" && pwd -P)
+cd "$(dirname "$0")"
+exec docker run --rm --read-only --network none --log-driver none \
+  --user "$(id -u):$(id -g)" --tmpfs /tmp:exec,size=2g \
+  -e JAX_PLATFORMS=cpu -v "$PWD:/work:ro" -v "$dest:/result" \
+  -w /work --entrypoint python "${MCS_IMAGE:-mcs-jax:cpu}" \
+  -m mcs.verify --model "${MODEL:-experiments/edics/improved}" --write /result

@@ -13,7 +13,7 @@ def make_actor(seed, cnn=False):
     keys = jax.random.split(jax.random.key(seed), 2)
     if cnn:
         from .vision import init
-        return jax.vmap(lambda k: init(k, WIDTH))(keys)
+        return jax.vmap(lambda k: init(k, WIDTH, int(cnn)))(keys)
     return jax.vmap(lambda k: network(k, (WIDTH, 64, 64, 2)))(keys)
 
 
@@ -33,7 +33,7 @@ def actor(net, x):
     return j.tanh(result) * x[..., :1]
 
 
-def observe(s, points):
+def observe(s, points, local=0):
     """Head toward pending work on the assigned half of the map.
 
     Both agents read a common residual map and their own position. Static
@@ -50,13 +50,27 @@ def observe(s, points):
     start = s.pos.astype(j.int32) @ cell
     end = xy.astype(j.int32) @ cell
     hops = j.asarray(PATH)[start[:, None], end]
-    score = j.where(dist <= RADIUS, dist, 2. + hops + dist * .25)
+    estimate = hops + dist * .25
+    if local:
+        # For sites represented on the coarse map, estimate distance to
+        # service and prefer larger unfinished payloads on near-ties.
+        visible = (j.abs(delta) <= 4.).all(-1)
+        payload = points[:, 2] * s.remaining / 5.
+        estimate = j.where(visible, dist + .2 * hops - .2 * payload, estimate)
+    score = j.where(dist <= RADIUS, dist, 2. + estimate)
     target = j.where(jobs, score, j.inf).argmin(-1)
     rows = j.arange(2)
     gap = dist[rows, target]
     direct = delta[rows, target]
     waypoint = j.asarray(NEXT)[start, end[target]] - s.pos
     direction = j.where(((hops[rows, target] <= 1) | (gap <= RADIUS))[:, None], direct, waypoint)
+    if local:
+        # Only shortcut inside the wide field, checking the segment and
+        # the next endpoint separately at full thrust.
+        probe = s.pos[:, None] + direct[:, None] * j.linspace(0., 1., 21)[None, :, None]
+        first = s.pos + direct / j.maximum(gap[:, None], 1.)
+        clear = visible[rows, target] & legal(probe).all(-1) & legal(first)
+        direction = j.where(clear[:, None], direct, direction)
     scale = j.linalg.norm(direction, axis=-1, keepdims=True)
     along = direction / j.maximum(scale, 1e-6)
     across = j.stack((-along[:, 1], along[:, 0]), axis=-1)
@@ -97,7 +111,7 @@ def movement(obs, axes, action, pos):
     return j.where(legal(pos + proposed)[:, None], proposed, straight)
 
 
-def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_weight=0., tape=False, train=False):
+def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_weight=0., tape=False, train=False, local=0):
     """A full time scan, mapped over worlds in the caller."""
     if method == "random":
         draws = jax.random.uniform(key, (HORIZON, 2, 2), minval=-1., maxval=1.)
@@ -108,20 +122,32 @@ def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_
         if method == "random":
             move = draw
         else:
-            obs, axes = observe(s, points)
+            obs, axes = observe(s, points, local)
             if isinstance(net, dict):
                 from .vision import image
-                obs = j.concatenate((obs, image(s, points)), axis=-1)
+                pixels = image(s, points)
+                if net["conv"][0].shape[-2] == 6:
+                    coarse = image(s, points, 1.)
+                    pixels = j.concatenate((pixels.reshape(2,-1,3), coarse.reshape(2,-1,3)), -1).reshape(2, -1)
+                obs = j.concatenate((obs, pixels), axis=-1)
             if method in ("waypoint", "hover"):
                 throttle = j.where(obs[:, 1] * (method == "hover") > 0, -1., 1.)
                 command = j.stack((throttle, j.zeros_like(throttle)), axis=1)
             elif method == "edge":
                 command = edge_policy(obs)
-            elif method == "maddpg":
+            elif method in ("maddpg", "guarded"):
                 command = j.clip(actor(net, obs) + draw, -1., 1.) * obs[:, :1]
             else:
                 raise ValueError(method)
             move = movement(obs, axes, command, s.pos)
+            if method == "guarded":
+                # A short action can end in a blocked cell even when the route
+                # and its full-throttle endpoint passed the initial probes.
+                # Never override a productive stop or a completed assignment.
+                straight = axes[:, 0]
+                safe = legal(s.pos + straight)
+                idle = (j.linalg.norm(move, axis=-1) < 1e-4) & (obs[:, 1] == 0)
+                move = j.where((safe & idle & (obs[:, 0] > 0))[:, None], straight, move)
         nxt, reward = step(s, points, move, link_range)
         if train:
             return nxt, (obs, command, reward - link_weight * (1 - (nxt.connected - s.connected)))
