@@ -1,12 +1,12 @@
 # AttConvLSTM · 从四帧跨格流量预测未来 75 秒
 
-[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+[完整录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json) · [原始图解](showcase/preview.svg)
 
 旧金山流量图按真实边界配准。可开关底图，对照同一格的实测、预测和误差。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
 
 每 15 秒统计跨越 32 × 32 网格边界的人数。每次只输入四帧历史，递归预测接下来五帧的流入和流出。在旧金山时间留出测试中，新的注意力模型将未经校准的五步 RMSE 从 **0.45437 降到 0.43107**。下图汇总验证集选定模型的 16 次连续首步预测。
 
-![旧金山第 101 至 116 时隙的实测、注意力模型预测与有符号误差](showcase/preview.svg)
+[![旧金山连续 16 个时隙的实测流量、模型预测和误差](showcase/replay.gif)](showcase/replay.mp4)
 
 [交互回放](showcase/replay.html)　·　[逐帧数据](showcase/trace.json)　·　[校验清单](showcase/manifest.json)　·　[原实验与复现细节](docs/reproduce.md)
 
@@ -80,13 +80,15 @@ BACKEND=gpu GPU=0 ./mcs-docker -m flow train --steps 12000 --adaptive --density 
 
 ## 从模型推理到视频
 
-[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页、MP4 和 GIF 的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
 
-先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，在 `runs/movie/` 生成 MP4 和循环 GIF。动图从录屏中等间隔抽取至多 80 帧，完整时序见交互回放。
 
 ```bash
 ./replay-task runs/replay-check
 ./mcs-docker -m mcs.recording jax-attconvlstm --regenerated runs/replay-check
 scripts/record.sh build
 scripts/record.sh runs/replay-check runs/movie
+# 只用仓库内的 MP4 重新生成 README 动图
+scripts/record.sh preview showcase runs/preview
 ```
