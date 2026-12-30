@@ -21,15 +21,18 @@ class Training:
     lr: float = 0.0003
     cooperation: float = 0.0
     quality_bonus: float = 0.0
+    pacing: int = 0
 
     def __post_init__(self):
+        if self.pacing not in (0, 1):
+            raise ValueError("Use --pacing 0 or 1")
         if min(self.updates, self.batch, self.epochs, self.minibatches, self.every, self.validation) < 1:
             raise ValueError("Training counts must be positive")
         if not 0 <= self.cooperation <= 1 or not self.lr > 0 or not self.quality_bonus >= 0:
             raise ValueError("Check learning rate and cooperation")
 
 
-def initialize(seed, users):
+def initialize(seed, users, pacing=0):
     """One 128-128 network per vehicle with independent policy and Q heads."""
 
     def individual(key):
@@ -38,7 +41,7 @@ def initialize(seed, users):
 
         a, b, pi, q = jax.random.split(key, 4)
         return (
-            layer(a, (users + 3, 128)),
+            layer(a, (users + 3 + 3 * pacing, 128)),
             layer(b, (128, 128)),
             layer(pi, (128, 6), 0.01),
             layer(q, (128, 6)),
@@ -61,9 +64,15 @@ def rollout(game, params, key, method="sample"):
     """Collect an entire game. All methods consume the same task stream."""
 
     def round_step(s, inputs):
-        task, noise = inputs
+        task, noise, t = inputs
         obs = game.observe(s, task)
         if method in ("sample", "mode", "train"):
+            if params[0][0].shape[1] > game.c.users + 3:
+                # Quality is uniquely identified by the posted budget.
+                fraction = (game.c.rounds - t) / game.c.rounds
+                margin = s.energy / 50.0 - fraction
+                quality = (obs[:, -1] - 1.6) * 10.0
+                obs = j.column_stack((obs, quality, margin, j.full_like(margin, fraction)))
             logits, q = predict(params, obs)
             action = j.argmax(logits if method == "mode" else logits + noise, -1)
         elif method == "random":
@@ -82,7 +91,7 @@ def rollout(game, params, key, method="sample"):
             return nxt, (obs, action, old_logp, value, sample_logp(q, action), reward, quality)
         return nxt, (task, nxt, reward, stats)
 
-    return jax.lax.scan(round_step, game.reset(), game.draw(key))[1]
+    return jax.lax.scan(round_step, game.reset(), (*game.draw(key), j.arange(game.c.rounds)))[1]
 
 
 def metrics(tape):
@@ -116,7 +125,7 @@ def build(game, cfg):
     if count % cfg.minibatches:
         raise ValueError("batch * rounds must be divisible by minibatches")
     opt = optax.adam(cfg.lr)
-    params = initialize(cfg.seed, game.c.users)
+    params = initialize(cfg.seed, game.c.users, cfg.pacing)
     initial = (params, opt.init(params))
 
     @jax.jit

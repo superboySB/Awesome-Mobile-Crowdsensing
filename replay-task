@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $# -le 1 ]] || { echo "Usage: ./replay-task [directory]" >&2; exit 2; }
+out=${1:-runs/replay-check}
+mkdir -p runs
+
+stage=$(mktemp -d runs/.record.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+./mcs-docker -m drl_sim.showcase "$stage"
+./mcs-docker -m mcs.verify "$stage"
+mkdir -p "$out"
+cp -- "$stage"/{trace.json,replay.html,preview.svg,manifest.json} "$out/"
+printf 'Open %s/replay.html locally.\n' "$out"

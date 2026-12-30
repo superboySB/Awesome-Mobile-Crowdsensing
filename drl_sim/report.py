@@ -52,7 +52,11 @@ def report(run, out, seed, count, comparisons=()):
     config = json.loads((run / "config.json").read_text())
     game = Game(Scenario(**config["scenario"]))
     np.testing.assert_array_equal(np.asarray(game.graph), config["relationship"])
-    template = ppo.initialize(config["training"]["seed"], game.c.users)
+
+    def template_for(cfg):
+        return ppo.initialize(cfg["seed"], game.c.users, cfg.get("pacing", 0))
+
+    template = template_for(config["training"])
     params, primary = _restore(run, template)
     models = {"ippo": primary}
     methods = {
@@ -67,7 +71,8 @@ def report(run, out, seed, count, comparisons=()):
         label, path = spec.split("=", 1)
         if not label.isidentifier() or label in methods:
             raise ValueError(f"Expected a unique method name: {label}")
-        actor, models[label] = _restore(Path(path), template)
+        source = json.loads((Path(path) / "config.json").read_text())
+        actor, models[label] = _restore(Path(path), template_for(source["training"]))
         methods[label] = ("sample", actor)
     keys = paired_keys(seed, count)
     scores, energy, traces, functions = {}, {}, {}, {}

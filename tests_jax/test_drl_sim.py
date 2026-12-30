@@ -110,3 +110,23 @@ def test_restart_and_paired_artifacts(tmp_path):
     assert len(rows) == 4 * len(results["methods"])
     ElementTree.parse(out / "results.svg")
     assert "@@DATA@@" not in (out / "replay.html").read_text()
+
+
+def test_pacing_inputs_use_only_budget_elapsed_time_and_energy():
+    game = Game(Scenario(rounds=7))
+    params = ppo.initialize(1, game.c.users, 1)
+    key = jax.random.key(3)
+    obs = ppo.rollout(game, params, key, "train")[0]
+    task, state, _, _ = ppo.rollout(game, params, key)
+    fraction = 1 - np.arange(7) / 7
+    np.testing.assert_allclose(obs[:, 0, -1], fraction, atol=1e-6)
+    np.testing.assert_allclose(obs[:, 0, -3], (np.array(game.quality)[task] - 30) / 20, atol=1e-6)
+    np.testing.assert_allclose(obs[1:, :, -2], state.energy[:-1] / 50.0 - fraction[1:, None], atol=1e-6)
+
+
+def test_published_payout_ledger():
+    from pathlib import Path
+
+    from mcs.verify import verify
+
+    verify(Path("showcase"))
