@@ -1,6 +1,6 @@
 # 在 RLlib 中调用 JAX 环境
 
-[RLlibCrowdSim](../mcs/rllib_env.py) 通过 [Ray 的 MultiAgentEnv 接口](https://docs.ray.io/en/latest/rllib/multi-agent-envs.html) 运行一支空地协作队伍。它直接调用主线的 `World.reset`、`World.advance` 和 `policy.observe`。这个可选镜像验证环境接入和采样，训练、评估与回放使用[主线 JAX 命令](../README.md)。
+[RLlibCrowdSim](../mcs/rllib_env.py) 通过 [Ray 的 MultiAgentEnv 接口](https://docs.ray.io/en/latest/rllib/multi-agent-envs.html) 运行一支空地协作队伍。它直接调用主线的 `World.reset`、`World.advance` 和 `policy.observe`。这个可选镜像验证环境接入和采样，训练、评估与回放使用[主线 JAX 命令](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
 
 ## 构建与检查
 

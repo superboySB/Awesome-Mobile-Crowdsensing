@@ -4,7 +4,7 @@ import gzip
 import shutil
 import urllib.request
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -60,7 +60,9 @@ def prepare(users):
             continue
         history = []
         frames = []
+        firsts = []
         for day, visits in days.items():
+            ordinal = date.fromisoformat(day).toordinal()
             if len(frames) >= 7:
                 pid, cell, hr = visits[0]
                 events = np.zeros((LENGTH, 3), np.int32)
@@ -68,13 +70,26 @@ def prepare(users):
                 events[-len(seen) :] = seen
                 window = np.stack(frames[-7:])
                 part = int(day >= CUTOFF[0]) + int(day >= CUTOFF[1])
-                rows.append((events, len(seen), window, hr, pid, cell, part))
+                rows.append(
+                    (
+                        events,
+                        len(seen),
+                        window,
+                        hr,
+                        pid,
+                        cell,
+                        part,
+                        np.array(firsts[-7:], np.int32),
+                        ordinal,
+                    )
+                )
+            firsts.append((*visits[0], ordinal))
             history.extend(visits)
             frame = np.full(16, -1, np.int16)
             for i, (_, cell, hr) in enumerate(visits[-16:]):
                 frame[i] = cell * 6 + hr // 4
             frames.append(frame)
-    hist, size, frames, hour, place, cell, part = map(np.asarray, zip(*rows))
+    hist, size, frames, hour, place, cell, part, firsts, ordinal = map(np.asarray, zip(*rows))
     return {
         "hist": hist,
         "size": size,
@@ -85,6 +100,8 @@ def prepare(users):
         "part": part,
         "centers": cells,
         "freq": freq,
+        "firsts": firsts,
+        "ordinal": ordinal,
     }
 
 

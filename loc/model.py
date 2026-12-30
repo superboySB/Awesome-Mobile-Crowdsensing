@@ -6,13 +6,13 @@ import jax.numpy as j
 from .data import LENGTH, N
 
 
-def init(seed):
+def init(seed, calendar=False):
     keys = iter(jax.random.split(jax.random.key(seed), 24))
 
     def w(*shape):
         return jax.nn.initializers.glorot_uniform()(next(keys), shape)
 
-    return {
+    p = {
         "encode": w(384, 24),
         "conv": w(3, 3, 48, 96),
         "decode": w(24, 64),
@@ -34,6 +34,20 @@ def init(seed):
         "pointer": w(48, 32),
         "weights": j.array([0.3, 0.3, 0.4, 0.1, 1.0, 1.0, 1.0]),
     }
+    if calendar:
+        p["calendar"] = j.array([0.4, 0.2, 0.6, 0.3, 0.1, 0.0])
+        p["calendar_area"] = j.array(0.6)
+    return p
+
+
+def calendar_features(firsts, ordinal, hour):
+    _, _, times, dates = firsts.transpose(2, 0, 1)
+    lag = ordinal[:, None] - dates
+    same_day = lag % 7 == 0
+    weekend = ((dates - 1) % 7 >= 5) == ((ordinal[:, None] - 1) % 7 >= 5)
+    dt = j.abs(times - hour[:, None])
+    daily = j.exp(-j.minimum(dt, 24 - dt) / 2.0)
+    return j.stack((j.ones_like(dt), weekend, same_day, daily, j.exp(-lag / 4.0), daily * weekend), -1)
 
 
 def conv_aoi(p, days, hour):
@@ -115,7 +129,7 @@ def memory(p, hist, size, hour, use_memory):
 
 
 def rank(p, samples, centers, freq, mode="full"):
-    hist, size, days, hour = samples
+    hist, size, days, hour, *side = samples
     b = len(hist)
     ids = hist[:, :, 0]
     # Only the prefix is used. OOV tokens are local equality keys, never trainable IDs.
@@ -134,6 +148,12 @@ def rank(p, samples, centers, freq, mode="full"):
         return j.where(allow, (match * (slots + 1)).max(-1), -1), candidate, None
     vector, pointer, similarity, valid = memory(p, hist, size, hour, mode != "no-memory")
     regions = conv_aoi(p, days, hour)
+    if "calendar" in p and mode != "no-calendar":
+        firsts, ordinal = side
+        features = calendar_features(firsts, ordinal, hour)
+        emphasis = jax.nn.softplus(features @ p["calendar"])
+        context = j.zeros_like(regions).at[j.arange(b)[:, None], firsts[..., 1]].add(emphasis)
+        regions += p["calendar_area"] * j.log1p(context)
     prior = j.concatenate((j.broadcast_to(j.log1p(freq[1:]), (b, N)), j.zeros((b, LENGTH))), -1)
     learned = j.concatenate((vector @ p["global_head"] + p["place_bias"], j.zeros((b, LENGTH))), -1)
     a, beta, c, d, e, f, g = p["weights"]
@@ -142,6 +162,9 @@ def rank(p, samples, centers, freq, mode="full"):
     weight = jax.nn.softmax(j.where(valid, copy, -1e6))
     repeated = (match * weight[:, None, :]).sum(-1)
     logits = learned + a * prior + beta * j.log1p(count) + c * j.log1p(50 * repeated)
+    if "calendar" in p and mode != "no-calendar":
+        overlap = candidate[:, :, None] == firsts[:, None, :, 0]
+        logits += j.log1p((overlap * emphasis[:, None]).sum(-1))
     if mode != "no-area":
         logits += (0.3 + d) * j.take_along_axis(regions, area, axis=1)
     if mode == "closed":

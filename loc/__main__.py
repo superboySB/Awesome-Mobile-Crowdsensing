@@ -1,5 +1,6 @@
 import argparse
 import csv
+import json
 import time
 from pathlib import Path
 
@@ -15,12 +16,13 @@ from .model import init, rank
 METRICS = ["hit1", "hit5", "hit10", "mrr", "candidate_recall", "area1", "area5"]
 
 
-def data(part):
+def data(part, calendar=False):
     with np.load("runs/stockholm.npz", allow_pickle=False) as db:
         mask = db["part"] == part
-        batch = tuple(
-            j.array(db[k][mask], j.int32) for k in ("hist", "size", "days", "hour", "place", "cell")
-        )
+        names = ["hist", "size", "days", "hour"]
+        if calendar:
+            names.extend(("firsts", "ordinal"))
+        batch = tuple(j.array(db[k][mask], j.int32) for k in (*names, "place", "cell"))
         return batch, j.array(db["centers"]), j.array(db["freq"])
 
 
@@ -64,19 +66,24 @@ def evaluate(state, d, mode):
 
 
 def fit(a):
-    tr, centers, freq = data(0)
-    valid, _, _ = data(1)
-    valid = tuple(t[::10][:1792] for t in valid)
+    tr, centers, freq = data(0, a.calendar)
+    valid, _, _ = data(1, a.calendar)
+    if not a.calendar:
+        valid = tuple(t[::10][:1792] for t in valid)
 
     @jax.jit
     def check(p):
-        pieces = jax.tree.map(lambda x: x.reshape((14, 128, *x.shape[1:])), valid)
-        return jax.lax.map(lambda x: scores(p, x, centers, freq, "full"), pieces).mean((0, 1))
+        n = len(valid[0])
+        rows = j.arange(128 * ((n + 127) // 128)).reshape(-1, 128) % n
+        measures = jax.lax.map(
+            lambda ix: scores(p, tuple(t[ix] for t in valid), centers, freq, "full"), rows
+        )
+        return measures.reshape(-1, measures.shape[-1])[:n].mean(0)
 
     opt = optax.chain(
-        optax.clip_by_global_norm(1.0), optax.adamw(optax.cosine_decay_schedule(0.003, a.steps, 0.1))
+        optax.clip_by_global_norm(1.0), optax.adamw(optax.cosine_decay_schedule(a.lr, a.steps, 0.1))
     )
-    p = init(a.seed)
+    p = init(a.seed, a.calendar)
     state = p, opt.init(p)
 
     @jax.jit
@@ -97,7 +104,7 @@ def fit(a):
             value = 0.0
             if i:
                 state, value = update(state, jax.random.fold_in(jax.random.key(a.seed + 1), i))
-            if i % 200 and i != a.steps:
+            if i % a.every and i != a.steps:
                 continue
             row = np.asarray(check(state[0]))
             seconds = time.perf_counter() - tic
@@ -115,6 +122,9 @@ def fit(a):
             "seed": a.seed,
             "steps": a.steps,
             "batch": a.batch,
+            "calendar": a.calendar,
+            "every": a.every,
+            "lr": a.lr,
             "seconds": seconds,
             "device": jax.devices()[0].device_kind,
             "sha256": digest(a.out / "best.npz"),
@@ -122,11 +132,21 @@ def fit(a):
     )
 
 
+def restore(path):
+    cfg = json.loads(path.with_name("config.json").read_text())
+    if digest(path) != cfg["sha256"]:
+        raise ValueError("Checkpoint checksum mismatch")
+    return load(path, init(0, cfg.get("calendar", False)))
+
+
 def test(a):
-    params = load(a.checkpoint, init(0))
-    d = data(2)
+    params = restore(a.checkpoint)
+    d = data(2, "calendar" in params)
     metrics = {}
-    for mode in ("full", "no-area", "no-memory", "closed", "recent", "frequent"):
+    modes = ["full", "no-area", "no-memory", "closed", "recent", "frequent"]
+    if "calendar" in params:
+        modes.append("no-calendar")
+    for mode in modes:
         rows = evaluate(params, d, mode)
         info = dict(zip(METRICS, rows.astype(float).mean(0).tolist()))
         if mode in ("recent", "frequent"):
@@ -140,6 +160,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("command", choices=["train", "test"])
     p.add_argument("--steps", type=int, default=6000)
+    p.add_argument("--lr", type=float, default=0.003)
+    p.add_argument("--calendar", action="store_true")
+    p.add_argument("--every", type=int, default=200)
     p.add_argument("--batch", type=int, default=64)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--seed", type=int, default=31)
