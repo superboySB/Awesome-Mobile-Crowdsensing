@@ -16,17 +16,19 @@ an extremely fast end-to-end reinforcement learning architecture on a single or 
 
 ## Related Papers of our group
 
+Each animated preview shows a run from the linked JAX implementation. Select it to open the full MP4. Entries without a public implementation retain their diagrams.
+
 ### 01 · [Ensuring Threshold AoI for UAV-assisted Mobile Crowdsensing by Multi-Agent Deep Reinforcement Learning with Transformer](https://ieeexplore.ieee.org/abstract/document/10181012)
 
-![UAVs collect updates from city sensors. Data age rises between updates and drops after reception.](docs/papers/threshold-aoi.svg)
+[![Three UAVs collect packets in the Beijing simulation as the charts track deliveries and overdue queues.](docs/papers/threshold-aoi.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/8eba55aaf51adf9df397b3862faa5de6fbfdcb8f/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ucs-aoi-threshold)
+[Official code](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ucs-aoi-threshold) · [Beijing MP4](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/8eba55aaf51adf9df397b3862faa5de6fbfdcb8f/showcase/replay.mp4) · [San Francisco MP4](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/8eba55aaf51adf9df397b3862faa5de6fbfdcb8f/showcase/sf/replay.mp4)
 
 ### 02 · [Exploring both Individuality and Cooperation for Air-Ground Spatial Crowdsourcing by Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/10184585)
 
-![Two teams divide urban sensing work. UAVs exchange data with ground vehicles on the road.](docs/papers/air-ground-cooperation.svg)
+[![Two UAVs and two cars collect data at NCSU. The map shows which car relays each flight’s data.](docs/papers/air-ground-cooperation.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/4ee553019aac300477d7d632117a2e7bbe6a87a3/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/hi-MADRL) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-hi-madrl)
+[Official code](https://github.com/BIT-MCS/hi-MADRL) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-hi-madrl) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/4ee553019aac300477d7d632117a2e7bbe6a87a3/showcase/replay.mp4)
 
 ### 03 · [Air-Ground Spatial Crowdsourcing with UAV Carriers by Geometric Graph Convolutional Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/10184614)
 
@@ -36,45 +38,45 @@ Code — *comming soon*
 
 ### 04 · [Delay Sensitive Energy-Efficient UAV Crowdsensing by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9540290)
 
-![Within a time slot, a UAV flies to a sensing site, collects packets and sends them to a base station before the deadline.](docs/papers/delay-sensitive.svg)
+[![Two UAVs split each 60-second interval between flight, sensor data collection and uploads to a base station.](docs/papers/delay-sensitive.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/62443ad27a65747ad2ba22bba09559667bca720d/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-eFresh) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-efresh)
+[Official code](https://github.com/BIT-MCS/DRL-eFresh) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-efresh) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/62443ad27a65747ad2ba22bba09559667bca720d/showcase/replay.mp4)
 
 ### 05 · [Human-Drone Collaborative Spatial Crowdsourcing by Memory-Augmented and Distributed Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9835559)
 
-![A pedestrian and a UAV cover different points. A layered Cubic Map stores spatial observations for later decisions.](docs/papers/human-drone.svg)
+[![Six UAVs fly over KAIST. The map shows pedestrian density and how people and drones share the work.](docs/papers/human-drone.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/b00a22ee2583b74c1851f2a4ffe0cad4e3318778/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/human_drone_SC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-human-drone-sc)
+[Official code](https://github.com/BIT-MCS/human_drone_SC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-human-drone-sc) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/b00a22ee2583b74c1851f2a4ffe0cad4e3318778/showcase/replay.mp4)
 
 ### 06 · [AoI-minimal UAV Crowdsensing by Model-based Graph Convolutional Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9796732)
 
-![A graph relates aerial collectors and moving users. Predicted positions inform a search over candidate UAV paths.](docs/papers/graph-planning.svg)
+[![Two UAVs cover moving users at NCSU as the replay compares predicted and observed positions and tracks data age.](docs/papers/graph-planning.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/fde9321bca9aaf66a77ebce040dc5be9999328ca/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/GCRL-min-AoI) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-gcrl-min-aoi)
+[Official code](https://github.com/BIT-MCS/GCRL-min-AoI) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-gcrl-min-aoi) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/fde9321bca9aaf66a77ebce040dc5be9999328ca/showcase/replay.mp4)
 
 ### 07 · [Energy-Efficient 3D Vehicular Crowdsourcing for Disaster Response by Distributed Deep Reinforcement Learning](https://dl.acm.org/doi/abs/10.1145/3447548.3467070)
 
-![UAVs change altitude around damaged buildings to receive data from monitoring cameras.](docs/papers/disaster-response.svg)
+[![Two 3D views compare IMPALA and Frontier flights among simulated buildings on a KAIST map.](docs/papers/disaster-response.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/c7312be72f767230eaa686bc1d4d1f5edf57956a/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-DisasterVC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-disastervc)
+[Official code](https://github.com/BIT-MCS/DRL-DisasterVC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-disastervc) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/c7312be72f767230eaa686bc1d4d1f5edf57956a/showcase/replay.mp4)
 
 ### 08 · [Mobile Crowdsensing for Data Freshness: A Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/9488791)
 
-![Multiple sensor streams reach a UAV antenna array. Scheduling determines which sources send a fresh update.](docs/papers/multi-antenna.svg)
+[![Two UAVs receive sensor updates as the dashboard tracks packet counts, duplicate updates and mean data age.](docs/papers/multi-antenna.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/44dd1494816c21b579e707bcd15f6f2bdd243c8e/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-freshMCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-freshmcs)
+[Official code](https://github.com/BIT-MCS/DRL-freshMCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-freshmcs) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/44dd1494816c21b579e707bcd15f6f2bdd243c8e/showcase/replay.mp4)
 
 ### 09 · [Social-Aware Incentive Mechanism for Vehicular Crowdsensing by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9173810)
 
-![Vehicles in a social graph choose sensing contributions under a shared task budget.](docs/papers/social-incentives.svg)
+[![A heatmap tracks ten vehicles’ contributions across 64 tasks alongside their rewards and remaining energy.](docs/papers/social-incentives.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/61161b98f182008038aa5aea237e81b2e50224b6/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-SIM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-sim)
+[Official code](https://github.com/BIT-MCS/DRL-SIM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-sim) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/61161b98f182008038aa5aea237e81b2e50224b6/showcase/replay.mp4)
 
 ### 10 · [Distributed and Energy-Efficient Mobile Crowdsensing with Charging Stations by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8821415)
 
-![Unmanned collectors detour around obstacles to reach sensing sites and stations with limited remaining charge.](docs/papers/charging-detour.svg)
+[![Two UAVs collect data and recharge as the charts track their batteries and the energy left at five stations.](docs/papers/charging-detour.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/d5377b7bc05a97c1df12a3a4f0bdaa74f16be30f/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/e-Divert) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-e-divert)
+[Official code](https://github.com/BIT-MCS/e-Divert) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-e-divert) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/d5377b7bc05a97c1df12a3a4f0bdaa74f16be30f/showcase/replay.mp4)
 
 ### 11 · [Free Market of Multi-Leader Multi-Follower Mobile Crowdsensing: An Incentive Mechanism Design by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8758205)
 
@@ -90,15 +92,15 @@ Code — *comming soon*
 
 ### 13 · [Energy-Efficient UAV Crowdsensing with Multiple Charging Stations by Deep Learning](https://ieeexplore.ieee.org/abstract/document/9155535)
 
-![A shared policy reads and writes a spatial memory to coordinate UAV sensing and charging decisions.](docs/papers/charging-memory.svg)
+[![Two UAVs switch between sensing and charging as attention shifts across four ConvNTM memory slots.](docs/papers/charging-memory.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/8de6659560984a2bcd12eee1cd6dc7fe6345d4bc/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/jPPO-ConvNTM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-jppo-convntm)
+[Official code](https://github.com/BIT-MCS/jPPO-ConvNTM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-jppo-convntm) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/8de6659560984a2bcd12eee1cd6dc7fe6345d4bc/showcase/replay.mp4)
 
 ### 14 · [Multi-Task-Oriented Vehicular Crowdsensing: A Deep Learning Approach](https://ieeexplore.ieee.org/abstract/document/9155393)
 
-![A common policy is trained across task maps with different data locations and obstacles.](docs/papers/multi-task.svg)
+[![Two UAVs visit data collection sites on test map 17 as the dashboard tracks battery levels and movement choices.](docs/papers/multi-task.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/3c8969bb07b8101e7098128fcf499880f22691b4/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-MTVCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-mtvcs)
+[Official code](https://github.com/BIT-MCS/DRL-MTVCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-mtvcs) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/3c8969bb07b8101e7098128fcf499880f22691b4/showcase/replay.mp4)
 
 ### 15 · [Distributed Energy-Efficient Multi-UAV Navigation for Long-Term Communication Coverage by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8676325)
 
@@ -108,9 +110,9 @@ Code — *comming soon*
 
 ### 16 · [Curiosity Driven Energy-Efficient Worker Scheduling in Vehicular Crowdsourcing: A Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/9101657)
 
-![A vehicle explores a sparsely visited area. A mismatch between predicted and observed features provides an exploration signal.](docs/papers/curiosity.svg)
+[![Two UAVs explore a map of 100 sensing sites. Charts compare prediction error and the novelty bonus after repeat visits.](docs/papers/curiosity.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/c4b882f6ca6d488f0d82f54be9834b2967fbda6b/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-CEWS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-cews)
+[Official code](https://github.com/BIT-MCS/DRL-CEWS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-cews) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/c4b882f6ca6d488f0d82f54be9834b2967fbda6b/showcase/replay.mp4)
 
 ### 17 · [Blockchain-enabled Data Collection and Sharing for Industrial IoT with Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8594641)
 
@@ -120,9 +122,9 @@ Code — *comming soon*
 
 ### 18 · [Energy-efficient distributed mobile crowd sensing: A deep learning approach](https://ieeexplore.ieee.org/abstract/document/8664596)
 
-![Mobile collectors use local observations to choose routes between sites with different amounts of data.](docs/papers/distributed-sensing.svg)
+[![Two UAVs collect data while four grids show each aircraft’s local observations at two scales.](docs/papers/distributed-sensing.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/d77903e9e7571e233e4d43fb6ddffeec51c60100/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/Edics) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-edics)
+[Official code](https://github.com/BIT-MCS/Edics) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-edics) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/d77903e9e7571e233e4d43fb6ddffeec51c60100/showcase/replay.mp4)
 
 ### 19 · [Online Quality-Aware Incentive Mechanism for Mobile Crowd Sensing with Extra Bonus](https://ieeexplore.ieee.org/abstract/document/8502067)
 
@@ -132,9 +134,9 @@ Code — *comming soon*
 
 ### 20 · [Energy-efficient UAV control for effective and fair communication coverage: A deep reinforcement learning approach](https://ieeexplore.ieee.org/abstract/document/8432464)
 
-![A gateway UAV provides satellite backhaul. Connected aerial base stations balance their energy use against fair service for ground users.](docs/papers/fair-coverage.svg)
+[![Two UAVs navigate around obstacles as charts track collection, coverage and the distance between them.](docs/papers/fair-coverage.gif)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/a0e69e6f3463d8ed9e44d69b6dfb2b5c2e2ffa63/showcase/replay.mp4)
 
-[Official code](https://github.com/BIT-MCS/DRL-EC3) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ec3)
+[Official code](https://github.com/BIT-MCS/DRL-EC3) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ec3) · [Full replay (MP4)](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/a0e69e6f3463d8ed9e44d69b6dfb2b5c2e2ffa63/showcase/replay.mp4)
 
 ### 21 · [Learning-based Energy-Efficient Data Collection by Unmanned Vehicles in Smart Cities](https://ieeexplore.ieee.org/abstract/document/8207610/)
 
