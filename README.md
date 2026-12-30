@@ -1,5 +1,7 @@
 # DRL-EC³ · 避障时怎样少走弯路
 
+[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+
 ![两机直视航线与近距连通。留出场景 62000 的 500 步实测轨迹](showcase/preview.svg)
 
 在 128 张独立地图上，双机的平均航程由 **160.58 降至 148.30**，采集率达到 **100%**，能效从 2.59832 升到 2.62073。换成同样采用直视路径的固定规则后，能效为 2.61835。
@@ -74,3 +76,16 @@ MODEL=runs/sight ./replay-task runs/new-flight
 ```
 
 使用新的训练目录，按本机设备选择 GPU 编号。仅有 CPU 时去掉 `BACKEND=gpu`。本轮使用共享 RTX PRO 5000 72GB Blackwell 与 JAX 0.12.0.1 训练，在 CPU 镜像评测。不同硬件重新训练时，数值变化可能导致决策分叉。NPZ 保存推理参数，重新训练从种子开始。城市路网、通用通信及 MABPTT 等功能见 [jax 主线](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
+
+## 从模型推理到视频
+
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+
+```bash
+./replay-task runs/replay-check
+./mcs-docker -m mcs.recording jax-drl-ec3 --regenerated runs/replay-check
+scripts/record.sh build
+scripts/record.sh runs/replay-check runs/movie
+```
