@@ -75,6 +75,7 @@ def road_network(city):
 def render(root):
     params = json.loads((root / "map.json").read_text())
     city = params["city"]
+    mode = params.pop("relay_mode", "legacy")
     m = maps.read(**params)
     roads, route = road_network(city)
     traces = {}
@@ -107,6 +108,7 @@ def render(root):
         "roads": [rnd(seg) for seg in roads],
         "points": rnd(m.points),
         "city": city,
+        "relay_mode": mode,
         "traces": traces,
     }
     (root / "replay.html").write_text(
@@ -126,7 +128,7 @@ input{width:65%;accent-color:#097766}nav{display:flex;align-items:center;gap:16p
 <footer>蓝色圆点为无人机，橙色方块为地面车，虚线表示选中的中继。绿色点越大，剩余数据越多。图中车辆沿有向最短路行驶，数据在各时隙末处理。道路 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>。</footer>
 <script>
 const d=/*DATA*/,el=id=>document.getElementById(id),time=el('time');
-el('title').textContent=d.city+'  /  '+d.points[0].length+(d.points.length>1?' 位移动用户':' 个聚类点');
+el('title').textContent=d.city+'  /  '+d.points[0].length+(d.points.length>1?' 位移动用户':' 个聚类点')+'  /  '+d.relay_mode;
 const cards=['full','greedy'].map(first=>{
  const panel=document.createElement('article'),sel=document.createElement('select'),c=document.createElement('canvas'),p=document.createElement('p');
  for(const k in d.traces)sel.add(new Option(k,k));if(first in d.traces)sel.value=first;

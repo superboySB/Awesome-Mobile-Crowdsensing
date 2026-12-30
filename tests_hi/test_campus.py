@@ -24,12 +24,14 @@ def test_real_graph_and_demand(city, nodes, people):
     np.testing.assert_equal(np.asarray(s1.pos[2:]), np.asarray(m.nodes[m.dest[m.center, :2]]))
 
 
-def test_noma_against_scalar_service():
+@pytest.mark.parametrize("mode", w.RELAY_MODES)
+@pytest.mark.parametrize("limit", [70, 450])
+def test_noma_against_scalar_service(mode, limit):
     m = maps.read("purdue")
     pos = np.array([[160, 200], [170, 165], [100, 250], [200, 600]], float)
     points = np.asarray(m.points[0], float)
-    remain = np.linspace(10, 70, len(points))
-    out = w.transmit(j.array(pos), j.array(points), j.array(remain))
+    remain = np.linspace(10, limit, len(points))
+    out = w.transmit(j.array(pos), j.array(points), j.array(remain), relay_mode=mode)
     dist = np.linalg.norm(pos[:, None] - points, axis=-1)
     near = dist.argsort(1)[:, :3]
     good = np.zeros(4)
@@ -40,15 +42,26 @@ def test_noma_against_scalar_service():
         angle = np.rad2deg(np.arctan2(50, d))
         return (0.01 + 0.99 / (1 + 9.6 * np.exp(-0.16 * (angle - 9.6)))) / (d * d + 2500)
 
-    for u in [0, 1]:
-        hop = np.linalg.norm(pos[2:] - pos[u], axis=-1)
-        car = hop.argmin() + 2
+    hop = np.linalg.norm(pos[:2, None] - pos[2:], axis=-1)
+    if mode == "exclusive":
+
+        def distance(pair):
+            return sum(np.hypot(hop[u, car], 50) for u, car in enumerate(pair))
+
+        relay = min([(0, 1), (1, 0)], key=distance)
+    else:
+        relay = list(hop.argmin(1))
+    np.testing.assert_array_equal(out[-1], relay)
+    for u, index in enumerate(relay):
+        car = index + 2
+        width = 20.0 / (relay.count(index) if mode == "shared" else 1)
+        noise = width * 1e6 * 5e-20
         for i, k in zip(near[u], near[car]):
             ground = 0.1 / max(dist[car, k], 1) ** 4
-            a = 0.1 * gain(dist[u, i]) / (1e-12 + 0.1 * gain(dist[u, k]))
-            b = 3 * gain(hop.min()) / (1e-12 + ground)
-            for receiver, user, snr in [(u, i, min(a, b)), (car, k, ground / 1e-12)]:
-                rate = min(20 * np.log2(1 + snr), remain[user])
+            a = 0.1 * gain(dist[u, i]) / (noise + 0.1 * gain(dist[u, k]))
+            b = 3 * gain(hop[u, index]) / (noise + ground)
+            for receiver, user, snr in [(u, i, min(a, b)), (car, k, ground / noise)]:
+                rate = min(width * np.log2(1 + snr), remain[user])
                 if snr >= 1:
                     remain[user] -= rate
                     good[receiver] += rate

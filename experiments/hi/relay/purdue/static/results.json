@@ -1,0 +1,261 @@
+{
+  "city": "purdue",
+  "moving": false,
+  "actions": 20,
+  "checkpoint": "experiments/hi/purdue/gain/best.npz",
+  "sha256": "9cce42e79d4965417cacd7bab3402a97eb664956cdbe76265b982f1278fb5167",
+  "device": "cpu",
+  "jax": "0.12.0.1",
+  "original_seed": 9832,
+  "shifted_seed": 9833,
+  "pairs": 128,
+  "original": {
+    "legacy": {
+      "collection": 0.9341433048248291,
+      "jain": 0.9657429456710815,
+      "loss": 0.0016666667070239782,
+      "energy": 0.0779232308268547,
+      "efficiency": 11.558025360107422,
+      "air_share_of_total": 0.5117383599281311,
+      "same_car_slots": 62.0,
+      "over_three_direct_slots": 62.0,
+      "over_budget_slots": 62.0,
+      "step1": {
+        "relay": [
+          0,
+          0
+        ],
+        "assigned_mhz_by_car": [
+          120,
+          0
+        ],
+        "direct_links": [
+          [
+            2,
+            45,
+            146.17364501953125
+          ],
+          [
+            2,
+            14,
+            108.69639587402344
+          ],
+          [
+            2,
+            81,
+            105.50797271728516
+          ],
+          [
+            2,
+            45,
+            146.17364501953125
+          ],
+          [
+            2,
+            14,
+            108.69639587402344
+          ],
+          [
+            2,
+            81,
+            105.50797271728516
+          ]
+        ]
+      }
+    },
+    "shared": {
+      "collection": 0.6810653805732727,
+      "jain": 0.7804195284843445,
+      "loss": 0.0016666667070239782,
+      "energy": 0.07922960072755814,
+      "efficiency": 6.697381973266602,
+      "air_share_of_total": 0.33596205711364746,
+      "same_car_slots": 69.0,
+      "over_three_direct_slots": 69.0,
+      "over_budget_slots": 0.0,
+      "step1": {
+        "relay": [
+          0,
+          0
+        ],
+        "assigned_mhz_by_car": [
+          60,
+          0
+        ],
+        "direct_links": [
+          [
+            2,
+            45,
+            83.04124450683594
+          ],
+          [
+            2,
+            14,
+            64.18046569824219
+          ],
+          [
+            2,
+            81,
+            62.566532135009766
+          ],
+          [
+            2,
+            45,
+            83.04124450683594
+          ],
+          [
+            2,
+            14,
+            64.18046569824219
+          ],
+          [
+            2,
+            81,
+            62.566532135009766
+          ]
+        ]
+      }
+    },
+    "exclusive": {
+      "collection": 0.9342668652534485,
+      "jain": 0.9694458842277527,
+      "loss": 0.0024999999441206455,
+      "energy": 0.0787929892539978,
+      "efficiency": 11.466208457946777,
+      "air_share_of_total": 0.516230583190918,
+      "same_car_slots": 0.0,
+      "over_three_direct_slots": 0.0,
+      "over_budget_slots": 0.0,
+      "step1": {
+        "relay": [
+          0,
+          1
+        ],
+        "assigned_mhz_by_car": [
+          60,
+          60
+        ],
+        "direct_links": [
+          [
+            2,
+            45,
+            146.17364501953125
+          ],
+          [
+            2,
+            14,
+            108.69639587402344
+          ],
+          [
+            2,
+            81,
+            105.50797271728516
+          ],
+          [
+            3,
+            45,
+            146.17364501953125
+          ],
+          [
+            3,
+            14,
+            108.69639587402344
+          ],
+          [
+            3,
+            81,
+            105.50797271728516
+          ]
+        ]
+      }
+    }
+  },
+  "shifted": {
+    "legacy": {
+      "mean": {
+        "collection": 0.9393198629841208,
+        "jain": 0.9707392784766853,
+        "loss": 0.002050781293291948,
+        "energy": 0.07779689854942262,
+        "efficiency": 11.697592034935951,
+        "air_share_of_total": 0.5107416468672454,
+        "same_car_slots": 70.7421875,
+        "over_three_direct_slots": 70.640625,
+        "over_budget_slots": 70.7421875
+      }
+    },
+    "shared": {
+      "mean": {
+        "collection": 0.654076034668833,
+        "jain": 0.7620854387059808,
+        "loss": 0.0016666667070239782,
+        "energy": 0.07881131017347798,
+        "efficiency": 6.317537143826485,
+        "air_share_of_total": 0.3190281521528959,
+        "same_car_slots": 74.234375,
+        "over_three_direct_slots": 74.234375,
+        "over_budget_slots": 0.0
+      },
+      "delta": {
+        "collection": -0.28524382831528783,
+        "jain": -0.2086538397707045,
+        "loss": -0.00038411458626796957,
+        "energy": 0.0010144116240553558,
+        "efficiency": -5.3800548911094666,
+        "air_share_of_total": -0.1917134947143495,
+        "same_car_slots": 3.4921875,
+        "over_three_direct_slots": 3.59375,
+        "over_budget_slots": -70.7421875
+      },
+      "paired_se": {
+        "collection": 0.0014036618606541942,
+        "jain": 0.0015805931076241881,
+        "loss": 5.4411813957305336e-05,
+        "energy": 8.557288490187974e-05,
+        "efficiency": 0.029121971948775555,
+        "air_share_of_total": 0.0011218056719618473,
+        "same_car_slots": 0.5331062514299849,
+        "over_three_direct_slots": 0.5370657809348693,
+        "over_budget_slots": 0.4800711086997617
+      },
+      "efficiency_wins": 0
+    },
+    "exclusive": {
+      "mean": {
+        "collection": 0.930512401740998,
+        "jain": 0.9676326387561858,
+        "loss": 0.0028125000590080163,
+        "energy": 0.07840575388399884,
+        "efficiency": 11.452276729047298,
+        "air_share_of_total": 0.5136550243478268,
+        "same_car_slots": 0.0,
+        "over_three_direct_slots": 0.0,
+        "over_budget_slots": 0.0
+      },
+      "delta": {
+        "collection": -0.008807461243122816,
+        "jain": -0.0031066397204995155,
+        "loss": 0.0007617187657160684,
+        "energy": 0.0006088553345762193,
+        "efficiency": -0.2453153058886528,
+        "air_share_of_total": 0.0029133774805814028,
+        "same_car_slots": -70.7421875,
+        "over_three_direct_slots": -70.640625,
+        "over_budget_slots": -70.7421875
+      },
+      "paired_se": {
+        "collection": 0.0007882626952343016,
+        "jain": 0.0007928205035287148,
+        "loss": 0.00011919099862680996,
+        "energy": 5.3506577161623404e-05,
+        "efficiency": 0.01924933465516284,
+        "air_share_of_total": 0.0007872805308046314,
+        "same_car_slots": 0.4800711086997617,
+        "over_three_direct_slots": 0.48358059697904165,
+        "over_budget_slots": 0.4800711086997617
+      },
+      "efficiency_wins": 13
+    }
+  },
+  "episodes_sha256": "9182e9784e4710caab9e7abf2231095727a080e999d02ccfb76b1e9e0b769309"
+}

@@ -8,20 +8,24 @@ import numpy as np
 
 from mcs.train import digest, load, save, write_json
 
-from . import maps, ppo
+from . import maps, ppo, world
 
 NAMES = ["collection", "jain", "loss", "energy", "efficiency", "air_share_of_total"]
 
 
-def evaluate(m, method, seed, n):
+def evaluate(m, method, seed, n, relay_mode="legacy"):
     keys = jax.random.split(jax.random.key(seed), n)
-    return jax.jit(lambda p: jax.vmap(lambda k: ppo.execute(m, p, k, method)[0])(keys))
+    return jax.jit(
+        lambda p: jax.vmap(lambda k: ppo.execute(m, p, k, method, relay_mode=relay_mode)[0])(keys)
+    )
 
 
 def fit(a, m):
     start = time.perf_counter()
-    s, update = ppo.build(m, a.seed, a.worlds, a.updates, not a.no_eoi, not a.no_copo, a.team_gain)
-    check = evaluate(m, "policy", 7331, 32)
+    s, update = ppo.build(
+        m, a.seed, a.worlds, a.updates, not a.no_eoi, not a.no_copo, a.team_gain, a.relay_mode
+    )
+    check = evaluate(m, "policy", 7331, 32, a.relay_mode)
     best = -np.inf
     with (a.out / "validation.csv").open("w") as stream:
         log = csv.writer(stream, lineterminator="\n")
@@ -63,6 +67,7 @@ def fit(a, m):
             "eoi": not a.no_eoi,
             "hcopo": not a.no_copo,
             "team_gain": a.team_gain,
+            "relay_mode": a.relay_mode,
             "device": jax.devices()[0].device_kind,
             "seconds": elapsed,
             "team_steps": a.updates * a.worlds * 100,
@@ -82,8 +87,12 @@ def test(a, m):
 
     def runner(kind):
         return (
-            jax.jit(lambda p: ppo.execute(m, p, jax.random.key(9832), kind, shifted=False, trace=True)),
-            evaluate(m, kind, 9833, 128),
+            jax.jit(
+                lambda p: ppo.execute(
+                    m, p, jax.random.key(9832), kind, shifted=False, trace=True, relay_mode=a.relay_mode
+                )
+            ),
+            evaluate(m, kind, 9833, 128, a.relay_mode),
         )
 
     for kind in ("policy", "random", "greedy"):
@@ -108,7 +117,10 @@ def test(a, m):
             )
             print(label, result[label])
     write_json(a.out / "results.json", result)
-    write_json(a.out / "map.json", {"city": a.city, "moving": a.moving, "actions": a.actions})
+    write_json(
+        a.out / "map.json",
+        {"city": a.city, "moving": a.moving, "actions": a.actions, "relay_mode": a.relay_mode},
+    )
 
 
 if __name__ == "__main__":
@@ -119,6 +131,7 @@ if __name__ == "__main__":
     parser.add_argument("--no-eoi", action="store_true")
     parser.add_argument("--no-copo", action="store_true")
     parser.add_argument("--moving", action="store_true")
+    parser.add_argument("--relay-mode", choices=world.RELAY_MODES, default="legacy")
     parser.add_argument("--worlds", type=int, default=64)
     parser.add_argument("--actions", type=int, choices=[10, 20], default=20)
     parser.add_argument("--seed", type=int, default=31)

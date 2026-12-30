@@ -73,7 +73,9 @@ def beta_draw(key, shape):
     return a / (a + b)
 
 
-def execute(m, p, key, method, shifted=True, eoi=True, trace=False, team_gain=0.0, events=False):
+def execute(
+    m, p, key, method, shifted=True, eoi=True, trace=False, team_gain=0.0, events=False, relay_mode="legacy"
+):
     initkey, actkey = jax.random.split(key)
     state = w.reset(m, initkey, shifted)
 
@@ -99,7 +101,7 @@ def execute(m, p, key, method, shifted=True, eoi=True, trace=False, team_gain=0.
             choice = jax.random.categorical(k2, j.where(prior < -1e5, -1e6, 0.0))
         heading = j.arctan2(aim[:2, 1], aim[:2, 0]) + 2 * j.pi * (y[:, 0] - 0.5)
         delta = 200 * y[:, 1, None] * j.stack((j.cos(heading), j.sin(heading)), 1)
-        nxt, reward, bad, relay = w.step(m, s, t, delta, choice, events)
+        nxt, reward, bad, relay = w.step(m, s, t, delta, choice, events, relay_mode)
         failures += bad.sum()
         if team_gain:
             # Potential differences telescope to the terminal metric before
@@ -162,7 +164,7 @@ def meta_step(p, data, adv, angles):
     return j.clip(angles + 0.08 * jax.grad(alignment)(angles), -4, 4)
 
 
-def build(m, seed, worlds, updates, eoi, hcopo, team_gain=0.0):
+def build(m, seed, worlds, updates, eoi, hcopo, team_gain=0.0, relay_mode="legacy"):
     p = init(seed)
     opt = optax.chain(
         optax.clip_by_global_norm(1.0),
@@ -173,9 +175,10 @@ def build(m, seed, worlds, updates, eoi, hcopo, team_gain=0.0):
     def update(state, key):
         p, os, angles = state
         k1, k2 = jax.random.split(key)
-        _, data = jax.vmap(lambda k: execute(m, p, k, "train", eoi=eoi, team_gain=team_gain), out_axes=1)(
-            jax.random.split(k1, worlds)
-        )
+        _, data = jax.vmap(
+            lambda k: execute(m, p, k, "train", eoi=eoi, team_gain=team_gain, relay_mode=relay_mode),
+            out_axes=1,
+        )(jax.random.split(k1, worlds))
         *samples, v, r = data
         adv = gae(r, v, 0.97, 0.93)
         target = adv + v

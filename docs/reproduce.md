@@ -44,6 +44,69 @@ unset BACKEND GPU
 
 同一个 NCSU 固定点场景、种子 9832、相同权重下，[CPU 单局回放](../showcase/trace.json)的能效为 8.190，采集率为 84.32%。[GPU 批量评测](../experiments/hi/NCSU/gain/static/results.json)中 `gain.original` 的能效为 8.380，采集率为 85.18%。录屏和评测各自执行推理。跨设备和批次的浮点差异可能改变离散路口选择并影响后续轨迹。
 
+## 中继带宽敏感性
+
+[上游配置](https://github.com/BIT-MCS/hi-MADRL/blob/dc07fcf6691cec271c7db9b0311433de70756a22/source_code/src/config/base_config.py#L39-L52)默认关闭 `is_uav_competitive`。[服务循环](https://github.com/BIT-MCS/hi-MADRL/blob/dc07fcf6691cec271c7db9b0311433de70756a22/source_code/src/envs/roadmap_env/BaseRoadmapEnv.py#L440-L524)按无人机枚举中继车，循环内处理无人机转发和车辆直收。因此两机选同一辆车时，该车的地面直收也会执行两轮。设每辆车有 3 个 20 MHz 子信道，本节用同一份已训练策略测试这一限制对结果的影响。上面的主评测、训练与发布录屏保留原协议。
+
+|[协议](../hi/world.py)|车辆分配|每对机车的子信道|单车最大分配带宽|
+|---|---|---|---:|
+|`legacy` 默认|各机独立选最近车辆|3 × 20 MHz|120 MHz|
+|`shared` 上游竞争开关|仍各选最近车辆|共用同一车时 3 × 10 MHz，其他情况 3 × 20 MHz|60 MHz|
+|`exclusive` 新增互斥|在两种一一匹配中选空车斜距之和最小的方案，同分时按车号顺序分配|3 × 20 MHz|60 MHz|
+
+`shared` 按[原容量公式](https://github.com/BIT-MCS/hi-MADRL/blob/dc07fcf6691cec271c7db9b0311433de70756a22/source_code/src/envs/noma_env/noma_utils.py#L46-L95)同步调整地空、空车、地面三条链路。子信道从 20 MHz 缩到 10 MHz 时，噪声功率跟随带宽从 10⁻¹² W 变成 5 × 10⁻¹³ W，再计算 SINR 与速率。沿用每时隙按一次容量数值扣量的规则，移动和能耗按 10 秒计算。互斥只约束中继车，不限制同一采集点被两辆车访问。各成功请求按原顺序扣减剩余队列。跨车同频干扰、切换开销和射频耗电没有额外建模。
+
+### 对照回放第一步
+
+在[发布回放](../showcase/trace.json)的 100 个时隙中，两机 80 次选同一辆车，77 个时隙有单车超过三笔成功直收。下表取[原始需求单局](../experiments/hi/relay/NCSU/static/results.json)的 `original.*.step1`，车辆索引 0、1 对应回放设备 2、3。第一步两车在同一位置，地面端均按点 14、17、92 的顺序直收。
+
+|协议|两机选定的车辆索引|两辆车分配的 MHz|点 14 的地面直收量|整局能效|
+|---|---|---|---|---:|
+|原协议|0、0|120、0|设备 2 两次各 190.55 Mbit|8.190|
+|均分|0、0|60、0|设备 2 两次各 105.27 Mbit|3.999|
+|互斥|0、1|60、60|设备 2 和 3 各 190.55 Mbit|7.151|
+
+### 两校配对复测
+
+使用 Docker CPU 和各校已发布的 `gain/best.npz`，没有重训或重选权重。每个场景先以种子 9832 跑一次原始需求，再以种子 9833 拆出 128 个键，令每点初始数据量独立变化 ±20%。对每个键按相同起点、用户位置序列和初始需求分别运行三种协议。每步根据变化后的队列和状态重新决策，因此后续路径可能分叉。表中仅汇总 128 组扰动样本，单元格为平均采集率与平均能效。Δ 是逐局能效减去原协议后的均值，± 为差值的样本标准差除以 √128，仅反映需求扰动。胜局计严格大于原协议的次数。
+
+|场景与明细|原协议|均分|均分 Δ ± 标准误，胜局|互斥|互斥 Δ ± 标准误，胜局|
+|---|---:|---:|---:|---:|---:|
+|[NCSU 固定](../experiments/hi/relay/NCSU/static/results.json) · [CSV](../experiments/hi/relay/NCSU/static/episodes.csv)|84.61% / 8.284|57.12% / 4.444|−3.841 ± 0.022，0|79.29% / 7.288|−0.996 ± 0.018，0|
+|[NCSU 移动](../experiments/hi/relay/NCSU/moving/results.json) · [CSV](../experiments/hi/relay/NCSU/moving/episodes.csv)|95.84% / 8.282|91.47% / 8.509|+0.227 ± 0.122，72|92.70% / 7.610|−0.672 ± 0.099，34|
+|[Purdue 固定](../experiments/hi/relay/purdue/static/results.json) · [CSV](../experiments/hi/relay/purdue/static/episodes.csv)|93.93% / 11.698|65.41% / 6.318|−5.380 ± 0.029，0|93.05% / 11.452|−0.245 ± 0.019，13|
+|[Purdue 移动](../experiments/hi/relay/purdue/moving/results.json) · [CSV](../experiments/hi/relay/purdue/moving/episodes.csv)|95.63% / 10.307|94.73% / 10.223|−0.084 ± 0.025，38|95.73% / 10.347|+0.041 ± 0.020，75|
+
+固定点场景对带宽限制很敏感。均分在两校各 128 局中均未胜出，互斥能减少采集损失。移动场景的结果不一致。NCSU 移动用户在均分时平均采集率下降 4.38 个百分点，但损失项从 0.210 降到 0.124，平均能效略升。损失项按失败尝试数除以 2,400 计算，清空队列后仍可能出现失败尝试，不能解读成实际丢失的数据比例。
+
+### 用 CPU 重建本节结果
+
+在仓库根目录用 Bash 运行。各输出目录须为新目录。[配对脚本](../hi/sensitivity.py)校验模型哈希，按事件核查每点与每台设备的上传量，按实际飞行位移和有向路长独立复算耗电，并检查单车带宽和互斥条件。每个目录的 `results.json` 记录权重与逐局 CSV 的 SHA-256。CSV 的最后三列分别统计两机同车、单车超过三笔成功直收、单车分配超过 60 MHz 的时隙数。均分时允许六笔 10 MHz 直收。
+
+```bash
+export BACKEND=cpu
+./mcs-docker build
+./hi-fetch
+for city in NCSU purdue; do
+  for group in static moving; do
+    opts=()
+    if [[ $group == moving ]]; then opts+=(--moving); fi
+    ./mcs-docker -m hi.sensitivity --city "$city" "${opts[@]}" \
+      --out "runs/relay-check/$city/$group"
+  done
+done
+./mcs-docker -m pytest -q -p no:cacheprovider tests_hi
+./mcs-docker -m mcs.verify --infer
+```
+
+`hi train` 与 `hi test` 均可显式指定 `--relay-mode legacy|shared|exclusive`，默认不变。以下命令另存互斥实验的轨迹。在生成的 `runs/test-exclusive/replay.html` 里切换到 `gain` 即可查看。
+
+```bash
+BACKEND=cpu ./mcs-docker -m hi test --city NCSU --relay-mode exclusive \
+  --policies gain=experiments/hi/NCSU/gain/best.npz --out runs/test-exclusive
+BACKEND=cpu ./mcs-docker -m hi.view runs/test-exclusive
+```
+
 ## 原始重建与对照
 
 [上游快照](https://github.com/BIT-MCS/hi-MADRL/tree/dc07fcf6691cec271c7db9b0311433de70756a22)同时提供聚类点和移动用户。核对 `runs/pretrained_output_*/params.json` 与 `BaseRoadmapEnv._movement` 后，主实验采用各校固定的 100 个聚类点。移动用户作为额外的零样本迁移实验。采用 JAX 重新实现混合动作 PPO、i-EOI、h-CoPO、NOMA 中继和有向路网，训练 8 组各 640 万团队时隙。
