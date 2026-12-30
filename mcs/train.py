@@ -35,9 +35,11 @@ def save(path, state, **metadata):
     tmp.replace(path)
 
 
-def load(path, template=None):
+def load(path, template=None, *, peers=None):
     template = policy.actor(0) if template is None else template
     with np.load(path, allow_pickle=False) as data:
+        if peers is not None and bool(data.get("peers", False)) != peers:
+            raise ValueError(f"Peer feature mismatch in {path}. Check --peers and the training config")
         leaves, tree = jax.tree.flatten(template)
         arrays = [j.asarray(data[f"arr_{i}"]) for i in range(len(leaves))]
         if any(x.shape != y.shape or x.dtype != y.dtype for x, y in zip(leaves, arrays)):
@@ -55,6 +57,8 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None, *, a
     worlds = (world, *additional)
     if additional and (cfg.algo != "mabptt" or any(w.c.horizon != world.c.horizon for w in worlds)):
         raise ValueError("Mixed training requires MA-BPTT with a common horizon")
+    if any(w.c.peers != world.c.peers for w in worlds):
+        raise ValueError("Mixed training cannot change the observation definition")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=resume)
     config = {"world": asdict(world.c), "train": asdict(cfg)}
@@ -69,7 +73,7 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None, *, a
     updates = [first_update, *(learn.build(w, cfg)[1] for w in additional)]
     if init_actor:
         config["init_actor_sha256"] = digest(init_actor)
-        state = (load(init_actor), *state[1:])
+        state = (load(init_actor, peers=world.c.peers), *state[1:])
     validators = [episode.validator(w, cfg.validation) for w in worlds]
     start, best, training, validation, rows = 0, -np.inf, 0.0, 0.0, []
     if resume:
@@ -78,6 +82,7 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None, *, a
         stored["world"].setdefault("staging", "central")
         stored["world"].setdefault("dispatch", "nearest")
         stored["world"].setdefault("reserve", False)
+        stored["world"].setdefault("peers", False)
         if stored != config:
             raise ValueError("Resume requires identical training and task settings")
         state = load(latest, state)
@@ -128,7 +133,13 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None, *, a
                     raise FloatingPointError(metrics)
                 if values["score"] > best:
                     best = values["score"]
-                    save(directory / "best.npz", state[0], step=i, score=best)
+                    save(
+                        directory / "best.npz",
+                        state[0],
+                        step=i,
+                        score=best,
+                        **({"peers": True} if world.c.peers else {}),
+                    )
                 rows.append(
                     dict(step=i, team_steps=steps * i, train_s=training, val_s=validation, **values)
                 )
