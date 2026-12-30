@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+在校园地图上查看人机分工。行人按 25 米网格汇总，飞行轨迹来自本任务策略。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 六架无人机和移动行人共享校园内的采集任务。无人机要记住尚未完成的区域，绕开建筑，并及时前往充电站。
 
 [![人机协同采集 · FD-MAPPO 与 Cubic Map的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
