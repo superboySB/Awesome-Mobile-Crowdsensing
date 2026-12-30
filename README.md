@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+三维回放将 KAIST 校园地图铺在地面，支持旋转视角和隐藏模拟楼体。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 三机在四个高度层飞行，从 96 个点回收数据。**KAIST 点位来自本仓库，楼体和无线环境为替代实验**。[上游公开代码](https://github.com/BIT-MCS/DRL-DisasterVC/tree/6291eea53e28b32995e098ba9d15446fcd6ee261)未提供原始 DisasterSim。以下数字只能用于比较这套模拟器内的算法。
 
 ![测试局 0 的多地形 IMPALA 和 Frontier 三维轨迹，残余点按终局着色](showcase/preview.svg)
@@ -9,6 +11,8 @@
 [交互回放](showcase/replay.html)　·　[逐帧数据](showcase/trace.json)　·　[校验清单](showcase/manifest.json)　·　[原实验与复现细节](docs/reproduce.md)
 
 预览中的三色线为三架飞机实际飞过的路径。红点标记终局仍有剩余数据的采集点。交互回放按每 15 秒一个时隙更新点位、余量和公平指数，可旋转视角。左右场景共用同一组初始负载与信道阴影。
+
+回放可旋转视角，独立开关校园底图、道路和模拟楼体。校园瓦片与 KAIST 的 12 × 12 网格共用东、北坐标，机旁显示 45、90、135 或 180 米。路网只供定位，飞行约束取自模型的占用体素。图上楼高和无线遮挡由实验生成，不能用于推断校园建筑实况。
 
 ## 先复算这一局
 

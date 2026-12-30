@@ -6,6 +6,7 @@ from pathlib import Path
 import jax
 import numpy as np
 
+from mcs import atlas
 from mcs.data import load_scene
 from mcs.episode import paired_keys
 from mcs.verify import MODEL, write
@@ -66,6 +67,9 @@ def preview(wall, poi, frames, scores):
         '<text x="28" y="41" font-size="24" font-weight="bold">KAIST    /    Three UAVs above a synthetic disaster zone</text>',
         '<text x="28" y="69" font-size="15" fill="#a8bfd6">TEST 0000     ·     96 sources     ·     4 altitudes     ·     80 decisions     ·     15 s per step</text>',
     ]
+    image = atlas.svg_image("kaist", load_scene("kaist", "static", 1).bounds, 0, 0, 12, 12)
+    lines.append(f'<defs><g id="campus">{image}</g></defs>')
+    lines.append(f'<text x="1098" y="517" font-size="12" text-anchor="end">{atlas.CREDIT}</text>')
     for i, (name, display) in enumerate(
         [("terrain", "Multi-layout IMPALA"), ("frontier", "Frontier baseline")]
     ):
@@ -76,7 +80,7 @@ def preview(wall, poi, frames, scores):
         )
 
         def xy(x, y, h=0, offset=i):
-            return f"{281 + offset * 550 + 20 * (x - y):.1f},{163 + 12 * (x + y) - 19 * h:.1f}"
+            return f"{281 + offset * 550 + 20 * (x + y - 12):.1f},{163 + 12 * (x + 12 - y) - 19 * h:.1f}"
 
         def poly(points, fill):
             lines.append(
@@ -84,19 +88,23 @@ def preview(wall, poi, frames, scores):
             )
 
         poly([xy(0, 0), xy(0, 12), xy(12, 12), xy(12, 0)], "#203953")
-        for x, y in sorted(np.argwhere(np.array(wall) > 0), key=sum):
+        lines.append(f'<use href="#campus" transform="matrix(20 12 -20 12 {281 + i * 550} 163)"/>')
+        for x, y in sorted(np.argwhere(np.array(wall) > 0), key=lambda p: p[0] - p[1]):
             h = wall[x][y]
             square = [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)]
             bottom = [xy(*q) for q in square]
             top = [xy(*q, h) for q in square]
-            for n in (1, 2):
-                poly([bottom[n], bottom[n + 1], top[n + 1], top[n]], "#304e68" if n == 1 else "#39586f")
+            for n in (0, 1):
+                poly(
+                    [bottom[n], bottom[n + 1], top[n + 1], top[n]],
+                    "#304e68" if n == 1 else "#39586f",
+                )
             poly(top, "#678098")
         for j, (x, y) in enumerate(poi):
             xx, yy = xy(x, y).split(",")
             color = "#fb7d68" if frames[-1][name]["remaining"][j] > 0.01 else "#718fa5"
             lines.append(f'<circle cx="{xx}" cy="{yy}" r="2.7" fill="{color}"/>')
-        for a, color in enumerate(["#47e5b7", "#ffce67", "#88baff"]):
+        for a, color in enumerate(["#008875", "#dc6200", "#2158bf"]):
             path = [xy(*(np.array(row[name]["pos"][a]) + [0.5, 0.5, 1])) for row in frames]
             xx, yy = path[-1].split(",")
             lines.append(

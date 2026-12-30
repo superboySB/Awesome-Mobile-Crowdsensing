@@ -83,6 +83,9 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None, *, a
         stored["world"].setdefault("dispatch", "nearest")
         stored["world"].setdefault("reserve", False)
         stored["world"].setdefault("peers", False)
+        for scene in [stored["world"], *stored.get("additional", [])]:
+            # Old runs with explicit SF road constraints used only the grid.
+            scene.setdefault("legacy_grid", scene.get("city") == "sf" and bool(scene.get("road")))
         if stored != config:
             raise ValueError("Resume requires identical training and task settings")
         state = load(latest, state)
@@ -141,14 +144,27 @@ def train(world, cfg, directory, resume=False, until=None, init_actor=None, *, a
                         **({"peers": True} if world.c.peers else {}),
                     )
                 rows.append(
-                    dict(step=i, team_steps=steps * i, train_s=training, val_s=validation, **values)
+                    dict(
+                        step=i,
+                        team_steps=steps * i,
+                        train_s=training,
+                        val_s=validation,
+                        **values,
+                    )
                 )
                 with history.open("w") as stream:
                     csvout = csv.DictWriter(stream, fieldnames=rows[-1], lineterminator="\n")
                     csvout.writeheader()
                     csvout.writerows(rows)
             if i % cfg.every == 0 or i in (until, cfg.updates):
-                save(latest, state, step=i, score=best, train_s=training, val_s=validation)
+                save(
+                    latest,
+                    state,
+                    step=i,
+                    score=best,
+                    train_s=training,
+                    val_s=validation,
+                )
             if metrics:
                 if not np.isfinite(list(metrics.values())).all():
                     raise FloatingPointError(metrics)
