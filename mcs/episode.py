@@ -9,6 +9,9 @@ from . import policy
 def summarize(world, end, steps):
     stats = jax.tree.map(j.mean, steps)
     stats["energy"] = steps["energy"].sum()
+    stats["recharged"] = steps["recharged"].sum()
+    stats["charging"] = steps["charging"].sum()
+    stats["depleted"] = (end.energy <= 0).sum().astype(j.float32)
     stats["remaining"] = end.energy.mean() / world.c.battery
     stats["coverage_freshness"] = stats["coverage"] * stats["freshness"]
     stats["response"] = end.served.sum() / max(1, world.e)
@@ -21,16 +24,22 @@ def summarize(world, end, steps):
     return stats
 
 
+def scenario(w, key):
+    """One canonical key split for rollouts and geometric reachability checks."""
+    initial, noise = jax.random.split(key)
+    return w.reset(initial), noise
+
+
 def evaluate(w, method="learned", trace=False):
     def run(params, key):
-        k0, k1 = jax.random.split(key)
-        start = w.reset(k0)
+        start, k1 = scenario(w, key)
 
         def tick(s, t):
             options = w.options(s)
             obs = policy.observe(w, s, options)
             noise = jax.random.gumbel(jax.random.fold_in(k1, t), options[1].shape)
-            act = policy.decide(method, params, obs, options[1], noise)
+            mask = policy.control_mask(w, s, options)
+            act = policy.decide(method, params, obs, mask, noise)
             nxt, _, _, stats, links, relay = w.advance(s, act, options)
             return nxt, (stats, (nxt, act, links, relay) if trace else None)
 
