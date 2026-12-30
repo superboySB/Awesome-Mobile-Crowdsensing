@@ -1,5 +1,7 @@
 # DRL-DisasterVC · 三架无人机如何适应不同的楼体遮挡
 
+[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+
 三机在四个高度层飞行，从 96 个点回收数据。**KAIST 点位来自本仓库，楼体和无线环境为替代实验**。[上游公开代码](https://github.com/BIT-MCS/DRL-DisasterVC/tree/6291eea53e28b32995e098ba9d15446fcd6ee261)未提供原始 DisasterSim。以下数字只能用于比较这套模拟器内的算法。
 
 ![测试局 0 的多地形 IMPALA 和 Frontier 三维轨迹，残余点按终局着色](showcase/preview.svg)
@@ -63,3 +65,16 @@ BACKEND=gpu GPU=0 ./mcs-docker -m disastervc train runs/terrain \
 实际训练使用 RTX PRO 5000 72GB，评估用 CPU 镜像。训练时需要已有 NVIDIA 容器支持，CPU 训练去掉环境变量即可。输出目录须为新路径，恢复时沿用相同参数并添加 `--resume`。详细的上游缺口、原始单布局训练与五个消融、数据损耗、能量和公平性公式见[初版复现记录](docs/reproduce.md)。
 
 本分支保留共用 Docker 镜像、数值工具和历史代码。通用空地协同训练、数据说明及其录制请看 [jax 主分支](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
+
+## 从模型推理到视频
+
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+
+```bash
+./replay-task runs/replay-check
+./mcs-docker -m mcs.recording jax-drl-disastervc --regenerated runs/replay-check
+scripts/record.sh build
+scripts/record.sh runs/replay-check runs/movie
+```
