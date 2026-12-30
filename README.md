@@ -8,7 +8,9 @@
 
 [交互回放](showcase/replay.html)　·　[逐帧数据](showcase/trace.json)　·　[校验清单](showcase/manifest.json)　·　[原实验与复现细节](docs/reproduce.md)
 
-深绿代表较大流入量，误差图橙色代表预测过高，蓝色代表预测不足。回放可切换流入与流出，并逐时隙比较模型和保持上一帧不变的基线。页面也展示五个预测步的双通道 RMSE 和首步的注意力分布。
+回放将上一时隙、模型预测、实测和误差叠在同一张旧金山街道底图上。深绿表示流量较大，橙色表示预测过高，蓝色表示预测不足。可以切换流入和流出，隐藏底图，或将指针移到任一格，同时查看四幅图的对应数值。地图上的 RMSE 仅针对所选通道，下方五步 RMSE 同时计入流入、流出，并以保持末帧不变作为对照。
+
+底图北向上，范围从西南角 (−122.4620, 37.7441) 到东北角 (−122.3829, 37.8137)。[跨格计数](flow/model.py)已经将最北一行存入第 0 行，显示时直接按行绘制。地图只用于定位，不参与预测。离线地图来源为 [OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。[地图范围与哈希](mcs/maps/index.json)随仓库提供。
 
 ## 重新计算回放
 

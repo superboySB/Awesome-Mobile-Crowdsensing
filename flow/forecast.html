@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>旧金山 · 跨格流量预测</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{max-width:1240px;margin:20px auto;padding:0 24px;color:#12323a;background:#f4f8f7;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header small{color:#087665;font-weight:650;letter-spacing:1.2px}
+h1{font-size:27px;margin:3px 0;line-height:1.4}
+button,select{font:inherit;cursor:pointer;background:#fff;color:inherit;border:1px solid #b9cdcc;border-radius:7px;padding:6px 13px}
+button:hover,select:hover{border-color:#007765}
+#play{background:#007765;color:white;min-width:75px;border-color:#007765}
+input{flex:1;min-width:80px;accent-color:#007765}
+output{min-width:67px;text-align:right}
+nav{margin:13px 0}
+#inputs{font-size:14px;color:#49656b;margin:14px 0}
+main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+article,section{background:white;border-radius:12px;border:1px solid #d8e6e3;padding:12px}
+article b{font-size:17px}
+article span{color:#49656b;font-size:14px}
+.map{position:relative;isolation:isolate;overflow:hidden;margin-top:10px;background:#eef3f1;border:1px solid #cededa;border-radius:5px}
+.map svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.86}
+canvas{display:block;width:100%;height:auto;cursor:crosshair}
+.plain .map svg{visibility:hidden}
+.legend{justify-content:flex-start;margin:12px 0;font-size:14px}
+small{font-size:13px;color:#49656b}
+.legend small{margin-left:auto}
+#details{font-size:14px;min-height:1.5em;color:#365961;margin:9px 0 14px}
+section{padding:15px 18px}
+#horizon{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px;margin:12px 0 2px}
+#horizon div{display:grid;gap:6px}
+#horizon span{display:flex;justify-content:space-between;gap:4px;font-size:14px}
+i{display:block;height:6px;border-radius:3px}
+.teal{color:#006454}.red{color:#b4451c}.blue{color:#1659b2}.gold{color:#99551c}
+@media(max-width:1050px){main{grid-template-columns:repeat(2,minmax(0,1fr))}#horizon{grid-template-columns:repeat(2,minmax(0,1fr))}body{padding:0 14px}.legend small{margin:0}}
+@media(max-width:530px){main,#horizon{grid-template-columns:1fr}nav{gap:5px}button{padding:5px 10px}}
+</style>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">__MAP__</svg>
+<header>
+ <div><small>ATTCONVLSTM　 /　 SAN FRANCISCO　 ·　 32 × 32</small>
+ <h1>每隔 15 秒预测下一帧跨格流量</h1></div>
+ <div class="row">
+  <button id="base" aria-pressed="true">隐藏底图</button>
+  <select id="kind" aria-label="流量方向"><option>流入</option><option>流出</option></select>
+ </div>
+</header>
+<nav>
+ <button id="play">播放</button><button id="back" aria-label="上一步">−</button>
+ <input type="range" id="time" aria-label="时间" min="0" value="0" step="1">
+ <button id="next" aria-label="下一步">+</button><output id="step"></output>
+</nav>
+<div class="row" id="inputs"><span id="times"></span><span id="attention"></span></div>
+<main id="maps"></main>
+<div class="legend">
+ <span class="teal">■ 流量</span><span class="red">■ 预测过高</span><span class="blue">■ 预测不足</span>
+ <small>北向上　·　__CREDIT__</small>
+</div>
+<p id="details"></p>
+<section>
+ <div class="row"><b>未来五步的双通道 RMSE</b>
+ <div class="row"><span class="teal">■ 注意力模型</span><span class="gold">■ 保持上一帧</span></div></div>
+ <div id="horizon"></div>
+</section>
+<script>
+const data=__TRACE__;
+const el=id=>document.getElementById(id), slider=el('time'), frames=data.frames;
+let clock, focusCell;
+slider.max=frames.length-1;
+const ceiling=Math.max(...frames.flatMap(f=>f.rmse.concat(f.persistence)));
+const cards=['上一时隙','模型预测','实测','预测误差'].map(label=>{
+  const card=document.createElement('article');
+  card.innerHTML='<div class="row"><b>'+label+'</b><span></span></div>'+
+    '<div class="map"><svg viewBox="0 0 320 356"><use href="#sf-map"/></svg><canvas width="640" height="712"></canvas></div>';
+  el("maps").append(card);
+  const canvas=card.querySelector('canvas');
+  canvas.onpointermove=e=>{
+    const r=canvas.getBoundingClientRect();
+    focusCell=[Math.floor(32*(e.clientX-r.left)/r.width),Math.floor(32*(e.clientY-r.top)/r.height)];
+    show();
+  };
+  canvas.onpointerleave=()=>{focusCell=null;show()};
+  return card;
+});
+function field(f,x,y){
+  const k=el('kind').selectedIndex, p=f.prediction[y][x][k], actual=f.truth[y][x][k];
+  return [f.last[y][x][k],p,actual,p-actual];
+}
+function draw(f){
+  el('times').textContent="输入时隙 "+f.history.join("–")+"　→　预测时隙 "+f.slot;
+  el('attention').textContent="首步注意力，从早到晚　"+f.attention[0].map(v=>(100*v).toFixed(1)+"%").join("　");
+  cards.forEach((card,i)=>{
+    const ctx=card.querySelector('canvas').getContext('2d');
+    const dx=ctx.canvas.width/32, dy=ctx.canvas.height/32;
+    let sum=0,sq=0;
+    ctx.clearRect(0,0,640,712);
+    ctx.lineWidth=0.8;
+    ctx.strokeStyle="rgba(42,74,87,.17)";
+    for(let y=0;y<32;y++) for(let x=0;x<32;x++){
+      const v=field(f,x,y)[i];
+      sum+=v; sq+=v*v;
+      const tone=i===3?(v>0?"201,71,24":"22,89,178"):"0,100,84";
+      ctx.fillStyle="rgba("+tone+","+0.92*Math.min(1,Math.sqrt(Math.abs(v)/2))+")";
+      ctx.fillRect(x*dx,y*dy,dx,dy);
+      ctx.strokeRect(x*dx,y*dy,dx,dy);
+    }
+    if(focusCell){
+      ctx.strokeStyle="#122b40";ctx.lineWidth=4;
+      ctx.strokeRect(focusCell[0]*dx,focusCell[1]*dy,dx,dy);
+    }
+    card.querySelector("span").textContent=i===3?"RMSE "+Math.sqrt(sq/1024).toFixed(4):"总量 "+sum.toFixed(1);
+  });
+  const [x,y]=focusCell || [-1,-1];
+  if(x>=0 && y>=0 && x<32 && y<32){
+    const [last,p,actual,delta]=field(f,x,y);
+    el('details').textContent='第 '+(y+1)+' 行，第 '+(x+1)+' 列　·　上次 '+last+'　预测 '+p.toFixed(3)+'　实测 '+actual+'　误差 '+delta.toFixed(3);
+  }else{
+    el('details').textContent='悬停查看同一格的四项数值。流量与误差按绝对值着色，达到 2 人次时颜色饱和。';
+  }
+  function bar(value,color){
+    return '<i style="background:'+color+';width:'+100*value/ceiling+'%"></i>';
+  }
+  el('horizon').innerHTML=f.rmse.map((v,i)=>'<div><span>+'+15*(i+1)+' s<b>'+v.toFixed(3)+' / '+
+    f.persistence[i].toFixed(3)+'</b></span>'+bar(v,"#007765")+bar(f.persistence[i],"#c17a30")+'</div>').join('');
+}
+function show(){
+  const t=+slider.value;
+  el('step').textContent=(t+1)+' / '+frames.length;
+  draw(frames[t]);
+}
+function stop(){clearInterval(clock);clock=null;el('play').textContent='播放'}
+el('play').onclick=()=>{
+  if(clock)return stop();
+  if(+slider.value===frames.length-1){slider.value=0;show()}
+  el('play').textContent='暂停';
+  clock=setInterval(()=>{slider.stepUp();show();if(+slider.value===frames.length-1)stop()},750);
+};
+el('base').onclick=()=>{
+  const hidden=document.body.classList.toggle('plain');
+  el('base').setAttribute('aria-pressed',String(!hidden));
+  el('base').textContent=hidden?'显示底图':'隐藏底图';
+};
+el('next').onclick=()=>{stop();slider.stepUp();show()};
+el('back').onclick=()=>{stop();slider.stepDown();show()};
+slider.oninput=()=>{stop();show()};
+el("kind").onchange=show;
+show();
+</script>
+</html>
