@@ -26,6 +26,7 @@ class Config:
     road_map: int = 0
     staging: str = "central"
     dispatch: str = "nearest"
+    peers: bool = False  # Opt in to the corrected nearest-peer feature for newly trained actors.
     relay: float = 500.0  # 0 = direct uplink
     battery: float = 359640.0
     charging: bool = False
