@@ -71,11 +71,17 @@ def test_road_masks_and_shortest_route(city):
     graph = csr_matrix((lengths, (a, b)), (n, n))
     assert actual == pytest.approx(dijkstra(graph, indices=0)[-1])
     assert route(scene, 3, 3) == [3]
-    if city == "sf":
-        # Only east and north are legal at the lower-left boundary.
-        np.testing.assert_array_equal(np.nonzero(turns[0])[0], [1, 3])
-    else:
+    if city == "kaist":
         assert n > 311  # Long WKT roads require intermediate waypoints.
+
+
+def test_legacy_sf_grid():
+    scene = load_scene("sf", legacy_grid=True)
+    # Only east and north are legal at the lower-left boundary of the old grid.
+    np.testing.assert_array_equal(scene.nodes[0], [0, 0])
+    np.testing.assert_array_equal(np.nonzero(scene.neighbors[0])[0], [1, 3])
+    with pytest.raises(ValueError, match="only available for SF"):
+        load_scene("kaist", legacy_grid=True)
 
 
 @pytest.mark.parametrize("road_map", [1, 2, 3])

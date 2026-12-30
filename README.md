@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+场景使用 1.6 千米见方的局部坐标，公开数据没有经纬度边界。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 两架无人机要在 250 个时隙内轮流照顾 256 个传感器。每步 20 秒，飞得越远，留给多天线接收的时间越少。航迹图上的橙色点标出超过 30 步没有收到更新的传感器。
 
 [![freshMCS · 双机多天线接收与信息年龄的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
