@@ -11,8 +11,10 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def inspect(root, branch, regenerated=None):
+def inspect(root, branch, regenerated=None, *, variant=None):
     media = root / "showcase"
+    if variant:
+        media = media / variant
     trace = json.loads((media / "trace.json").read_text())
     rec = json.loads((media / "recording.json").read_text())
     if trace["branch"] != branch or rec["branch"] != branch or not trace["algorithm"]:
@@ -81,8 +83,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("branch")
     parser.add_argument("--regenerated", type=Path)
+    parser.add_argument("--variant", choices=("sf", "6d3c", "8d8c"))
     args = parser.parse_args()
-    print(json.dumps(inspect(Path("."), args.branch, args.regenerated), ensure_ascii=False))
+    info = inspect(Path("."), args.branch, args.regenerated, variant=args.variant)
+    print(json.dumps(info, ensure_ascii=False))
 
 
 if __name__ == "__main__":
