@@ -1,16 +1,16 @@
 # hi-MADRL · 双机双车的校园协作
 
-[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+[完整录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json) · [原始图解](showcase/preview.svg)
 
 NCSU 和 Purdue 使用各自的有向校园路网。可隐藏底图，单看车辆路径和空地中继。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
 
 车辆依据真实有向路网选择下一个路口。飞机在空中采集数据，经最近的车辆用 NOMA 中继。团队要兼顾采集量、失败链路、公平性与耗电。
 
-[![hi-MADRL · 双机双车的校园协作的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
+[![双机双车沿 NCSU 校园协作采集，按时隙更新中继分配](showcase/replay.gif)](showcase/replay.mp4)
 
 [下载离线回放](showcase/replay.html) · [逐步数据](showcase/trace.json) · [训练和评测全流程](docs/reproduce.md)
 
-图为北卡罗来纳州立大学（NCSU）固定点测试的第 54 步，使用[新增能效训练项的策略](experiments/hi/NCSU/gain/best.npz)。蓝紫色无人机和橙红色车辆留下最近 22 步的轨迹。深色虚线连接无人机与分配的中继车，彩色短虚线连接本步成功上传的需求点与采集设备。右侧分别显示当步采集量和整局结果。
+回放展示北卡罗来纳州立大学（NCSU）的固定点测试，使用[新增能效训练项的策略](experiments/hi/NCSU/gain/best.npz)。蓝紫色无人机和橙红色车辆留下最近 22 步的轨迹。深色虚线连接无人机与分配的中继车，彩色短虚线连接本步成功上传的需求点与采集设备。右侧分别显示当步采集量和整局结果。
 
 下载 HTML 后可离线拖动地图、滚轮缩放、逐层开关底图与训练路网，并导出全程坐标和事件。地图采用 WGS84 经纬度标注，北朝上、东朝右。底图来自 [OpenFreeMap](https://openfreemap.org/) · © [OpenMapTiles](https://openmaptiles.org/) · © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。
 
@@ -64,13 +64,15 @@ BACKEND=gpu GPU=0 ./mcs-docker -m hi train --city NCSU \
 
 ## 从模型推理到视频
 
-[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页、MP4 和 GIF 的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
 
-先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，在 `runs/movie/` 生成 MP4 和循环 GIF。动图从录屏中等间隔抽取至多 80 帧，完整时序见交互回放。
 
 ```bash
 ./replay-task runs/replay-check
 ./mcs-docker -m mcs.recording jax-hi-madrl --regenerated runs/replay-check
 scripts/record.sh build
 scripts/record.sh runs/replay-check runs/movie
+# 只用仓库内的 MP4 重新生成 README 动图
+scripts/record.sh preview showcase runs/preview
 ```
