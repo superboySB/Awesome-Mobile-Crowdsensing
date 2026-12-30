@@ -5,10 +5,32 @@ import hashlib
 import json
 from pathlib import Path
 
+from PIL import Image
+
 
 def sha256(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_preview(media, rec):
+    """Bind the browser preview to the MP4's recording manifest."""
+    path = media / "replay.gif"
+    if rec.get("gif_sha256") != sha256(path):
+        raise ValueError(f"Changed preview in {media}")
+    if not (2 <= rec["gif_frames"] <= len(rec["ticks"]) and rec["gif_last_tick"] in rec["ticks"]):
+        raise ValueError(f"Invalid preview time range in {media}")
+    with Image.open(path) as preview:
+        if preview.format != "GIF" or preview.n_frames != rec["gif_frames"] or preview.info.get("loop") != 0:
+            raise ValueError(f"Expected a looping multi-frame GIF in {media}")
+        hashes = set()
+        for i in range(preview.n_frames):
+            preview.seek(i)
+            if preview.info.get("duration") != rec["gif_delay_ms"] or rec["gif_delay_ms"] <= 0:
+                raise ValueError(f"Wrong frame duration in {media}")
+            hashes.add(hashlib.sha256(preview.convert("RGB").tobytes()).digest())
+        if len(hashes) < min(8, rec["gif_frames"]):
+            raise ValueError(f"Static preview in {media}")
 
 
 def inspect(root, branch, regenerated=None, *, variant=None):
@@ -47,6 +69,7 @@ def inspect(root, branch, regenerated=None, *, variant=None):
         or ticks[-1] - ticks[0] not in (len(payload) - 1, len(payload))
     ):
         raise ValueError("Video clock does not match the rollout")
+    check_preview(media, rec)
     if regenerated:
         for name in ("trace.json", "replay.html"):
             if sha256(regenerated / name) != sha256(media / name):
@@ -63,6 +86,7 @@ def inspect(root, branch, regenerated=None, *, variant=None):
         "algorithm": trace["algorithm"],
         "seed": trace["seed"],
         "frames": len(payload),
+        "gif_frames": rec["gif_frames"],
         "checkpoint": trace["checkpoint"],
         "frames_sha256": frame_digest,
         **{k: v for k, v in rec.items() if k.endswith("_sha256")},
@@ -70,7 +94,14 @@ def inspect(root, branch, regenerated=None, *, variant=None):
 
 
 def check_distinct(entries):
-    for field in ("frames_sha256", "checkpoint_sha256", "video_sha256", "html_sha256", "poster_sha256"):
+    for field in (
+        "frames_sha256",
+        "checkpoint_sha256",
+        "video_sha256",
+        "gif_sha256",
+        "html_sha256",
+        "poster_sha256",
+    ):
         seen = {}
         for item in entries:
             digest = item[field]
