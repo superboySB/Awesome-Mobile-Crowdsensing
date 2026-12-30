@@ -26,7 +26,7 @@ def actor(net, x):
     return j.tanh(result) * x[..., :1]
 
 
-def observe(s, points):
+def observe(s, points, visibility=0):
     """Head toward pending work on the assigned half of the map.
 
     Both agents read a common residual map and their own position. Static
@@ -43,13 +43,22 @@ def observe(s, points):
     start = s.pos.astype(j.int32) @ cell
     end = xy.astype(j.int32) @ cell
     hops = j.asarray(PATH)[start[:, None], end]
-    score = j.where(dist <= RADIUS, dist, 2. + hops + dist * .25)
+    # Geometric ranking avoids detours caused by a cell boundary under
+    # the old Manhattan-distance rule. Retain a path cost near walls.
+    cost = dist + .2 * hops if visibility else hops + dist * .25
+    score = j.where(dist <= RADIUS, dist, 2. + cost)
     target = j.where(jobs, score, j.inf).argmin(-1)
     rows = j.arange(2)
     gap = dist[rows, target]
     direct = delta[rows, target]
     waypoint = j.asarray(NEXT)[start, end[target]] - s.pos
     direction = j.where(((hops[rows, target] <= 1) | (gap <= RADIUS))[:, None], direct, waypoint)
+    if visibility:
+        # Shortcuts to the actual site in free space, falling back to the
+        # grid when a wall occludes any part of the straight segment.
+        probe = s.pos[:, None] + direct[:, None] * j.linspace(0., 1., 17)[None, :, None]
+        clear = (gap < 4.) & legal(probe).all(-1)
+        direction = j.where(clear[:, None], direct, direction)
     scale = j.linalg.norm(direction, axis=-1, keepdims=True)
     along = direction / j.maximum(scale, 1e-6)
     across = j.stack((-along[:, 1], along[:, 0]), axis=-1)
@@ -90,7 +99,8 @@ def movement(obs, axes, action, pos):
     return j.where(legal(pos + proposed)[:, None], proposed, straight)
 
 
-def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_weight=0., tape=False, train=False):
+def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_weight=0.,
+            tape=False, train=False, visibility=0):
     """A full time scan, mapped over worlds in the caller."""
     if method == "random":
         draws = jax.random.uniform(key, (HORIZON, 2, 2), minval=-1., maxval=1.)
@@ -101,7 +111,7 @@ def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_
         if method == "random":
             move = draw
         else:
-            obs, axes = observe(s, points)
+            obs, axes = observe(s, points, visibility)
             if method in ("waypoint", "hover"):
                 throttle = j.where(obs[:, 1] * (method == "hover") > 0, -1., 1.)
                 command = j.stack((throttle, j.zeros_like(throttle)), axis=1)
@@ -114,6 +124,10 @@ def episode(points, net, key, *, method="maddpg", sigma=0., link_range=8., link_
             move = movement(obs, axes, command, s.pos)
         nxt, reward = step(s, points, move, link_range)
         if train:
+            if visibility:
+                # Pay for gross travel even at a productive contact; the
+                # clipped source reward is otherwise flat around full speed.
+                reward = reward - .3 * j.linalg.norm(move, axis=-1)
             return nxt, (obs, command, reward - link_weight * (1 - (nxt.connected - s.connected)))
         return nxt, nxt if tape else None
 

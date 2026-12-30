@@ -1,0 +1,15 @@
+{
+  "seed": 23,
+  "rounds": 1600,
+  "worlds": 16,
+  "batches": 64,
+  "batch_size": 256,
+  "history": 4,
+  "every": 20,
+  "actor_lr": 0.0001,
+  "critic_lr": 0.0008,
+  "link_range": 8.0,
+  "link_weight": 0.0,
+  "imitation": 1.0,
+  "visibility": 1
+}

@@ -30,6 +30,7 @@ class Train:
     link_range: float = 8.
     link_weight: float = 0.
     imitation: float = .4
+    visibility: int = 0
 
     def __post_init__(self):
         if min(self.rounds, self.worlds, self.batches, self.history, self.batch_size, self.every) < 1:
@@ -143,7 +144,7 @@ def build(cfg):
 
         def collect(points, key):
             _, history = episode(points, state.actor, key, train=True, sigma=.3 - .25 * frac,
-                                 link_range=cfg.link_range, link_weight=cfg.link_weight)
+                                 link_range=cfg.link_range, link_weight=cfg.link_weight, visibility=cfg.visibility)
             return nstep(*history)
 
         samples = jax.vmap(collect)(scenes, jax.random.split(rollout_key, cfg.worlds))

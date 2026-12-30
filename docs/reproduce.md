@@ -1,5 +1,7 @@
 # DRL-EC³ · 双机数据采集的 JAX 复现
 
+> 这里保留首轮实验、原始任务与上游差异。当前长训权重、配对复测与逐步回放见[本分支首页](../README.md)。
+
 复现对象是 [BIT-MCS/DRL-EC3 的训练入口](https://github.com/BIT-MCS/DRL-EC3/blob/3f6fc8afe7ddea615e0e8f3f9f0fdfd6a6cd6db6/experiments/train.py) 和它实际调用的 [env0](https://github.com/BIT-MCS/DRL-EC3/blob/3f6fc8afe7ddea615e0e8f3f9f0fdfd6a6cd6db6/experiments/env0/data_collection0.py)。[论文](https://ieeexplore.ieee.org/document/8432464)讨论覆盖、公平、能耗和连通性。公开代码里的具体任务是把一张地图上有限的静态数据采完，训练入口与 Edics 的公开版本共用同一套实现。这里的数值全部来自重新训练和评估。
 
 两套模型分别完成 **320 万个联合时隙**。加上边界规则的行为克隆辅助损失后，原图采集率为 100%，能效为 2.62184。64 张新图的平均能效为 2.6090，对比同一架构去掉辅助损失时的 2.5906。模型在其中 52 张图上胜过后者。这个结论只针对下方的两机、固定障碍物和一次训练种子。

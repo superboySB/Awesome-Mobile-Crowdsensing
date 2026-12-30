@@ -36,7 +36,7 @@ def train(cfg, path):
     @jax.jit
     def validate(net):
         def run(points, key):
-            return episode(points, net, key, link_range=cfg.link_range)[0]
+            return episode(points, net, key, link_range=cfg.link_range, visibility=cfg.visibility)[0]
         values = jax.vmap(run)(validation, paired_keys(cfg.seed, len(validation)))
         return jax.tree.map(j.mean, values)
 
