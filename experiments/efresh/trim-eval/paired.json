@@ -1,0 +1,156 @@
+{
+  "seed": 5532,
+  "n": 128,
+  "learned_minus": {
+    "greedy": {
+      "delivery": {
+        "difference": -7.450580596923828e-09,
+        "paired_se": 2.956672721104864e-09,
+        "positive": 5,
+        "negative": 16
+      },
+      "jain": {
+        "difference": 9.313225746154785e-10,
+        "paired_se": 9.313225746154785e-10,
+        "positive": 1,
+        "negative": 0
+      },
+      "used": {
+        "difference": -7.579335942864418e-05,
+        "paired_se": 6.882991961301347e-05,
+        "positive": 61,
+        "negative": 67
+      },
+      "efficiency": {
+        "difference": 0.003518085926771164,
+        "paired_se": 0.0032097760418815136,
+        "positive": 67,
+        "negative": 61
+      },
+      "reward": {
+        "difference": -3.4119815826416016,
+        "paired_se": 1.3902809143140527,
+        "positive": 53,
+        "negative": 75
+      },
+      "latency_s": {
+        "difference": -0.037426382303237915,
+        "paired_se": 0.01598945343560613,
+        "positive": 53,
+        "negative": 75
+      },
+      "collisions": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "active_steps": {
+        "difference": -0.0546875,
+        "paired_se": 0.22303069555598623,
+        "positive": 42,
+        "negative": 52
+      }
+    },
+    "initial": {
+      "delivery": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "jain": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "used": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "efficiency": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "reward": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "latency_s": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "collisions": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      },
+      "active_steps": {
+        "difference": 0.0,
+        "paired_se": 0.0,
+        "positive": 0,
+        "negative": 0
+      }
+    },
+    "random": {
+      "delivery": {
+        "difference": 0.5383177674375474,
+        "paired_se": 0.0020372648460940594,
+        "positive": 128,
+        "negative": 0
+      },
+      "jain": {
+        "difference": 0.3852270352654159,
+        "paired_se": 0.003929700633372655,
+        "positive": 128,
+        "negative": 0
+      },
+      "used": {
+        "difference": -0.09350624307990074,
+        "paired_se": 0.0003650398108377215,
+        "positive": 0,
+        "negative": 128
+      },
+      "efficiency": {
+        "difference": 5.640184722375125,
+        "paired_se": 0.012408835968828627,
+        "positive": 128,
+        "negative": 0
+      },
+      "reward": {
+        "difference": 1430.9089162610471,
+        "paired_se": 6.52318074589041,
+        "positive": 128,
+        "negative": 0
+      },
+      "latency_s": {
+        "difference": -6.569501966238022,
+        "paired_se": 0.08516055158794805,
+        "positive": 0,
+        "negative": 128
+      },
+      "collisions": {
+        "difference": -145.5703125,
+        "paired_se": 2.0489723872515317,
+        "positive": 0,
+        "negative": 128
+      },
+      "active_steps": {
+        "difference": -69.9375,
+        "paired_se": 1.276382510453714,
+        "positive": 1,
+        "negative": 127
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "learned": {
+    "original": {
+      "delivery": 1.0,
+      "jain": 1.0,
+      "used": 0.1477339267730713,
+      "efficiency": 6.768925666809082,
+      "reward": 1473.355712890625,
+      "latency_s": 49.08466720581055,
+      "collisions": 0.0,
+      "active_steps": 413.0
+    },
+    "shifted": {
+      "delivery": 1.0,
+      "jain": 1.0,
+      "used": 0.14899976551532745,
+      "efficiency": 6.711863040924072,
+      "reward": 1424.041259765625,
+      "latency_s": 49.13394546508789,
+      "collisions": 0.0,
+      "active_steps": 417.015625
+    }
+  },
+  "greedy": {
+    "original": {
+      "delivery": 1.0,
+      "jain": 1.0,
+      "used": 0.14913485944271088,
+      "efficiency": 6.705340385437012,
+      "reward": 1465.43896484375,
+      "latency_s": 49.187355041503906,
+      "collisions": 0.0,
+      "active_steps": 421.0
+    },
+    "shifted": {
+      "delivery": 0.9999997019767761,
+      "jain": 1.0,
+      "used": 0.14853572845458984,
+      "efficiency": 6.732844352722168,
+      "reward": 1433.6722412109375,
+      "latency_s": 49.052223205566406,
+      "collisions": 0.0,
+      "active_steps": 416.5
+    }
+  },
+  "random": {
+    "original": {
+      "delivery": 0.4484780430793762,
+      "jain": 0.6000367999076843,
+      "used": 0.23645752668380737,
+      "efficiency": 1.1380620002746582,
+      "reward": -96.76670837402344,
+      "latency_s": 52.36130905151367,
+      "collisions": 118.0,
+      "active_steps": 460.0
+    },
+    "shifted": {
+      "delivery": 0.4616822302341461,
+      "jain": 0.6147729158401489,
+      "used": 0.24002207815647125,
+      "efficiency": 1.1853830814361572,
+      "reward": -23.800270080566406,
+      "latency_s": 53.681373596191406,
+      "collisions": 145.5703125,
+      "active_steps": 466.3046875
+    }
+  },
+  "initial": {
+    "original": {
+      "delivery": 1.0,
+      "jain": 1.0,
+      "used": 0.14908158779144287,
+      "efficiency": 6.707736492156982,
+      "reward": 1463.378662109375,
+      "latency_s": 49.042999267578125,
+      "collisions": 0.0,
+      "active_steps": 420.0
+    },
+    "shifted": {
+      "delivery": 1.0,
+      "jain": 1.0,
+      "used": 0.14866024255752563,
+      "efficiency": 6.727209568023682,
+      "reward": 1431.9981689453125,
+      "latency_s": 48.99557113647461,
+      "collisions": 0.0,
+      "active_steps": 416.1484375
+    }
+  }
+}

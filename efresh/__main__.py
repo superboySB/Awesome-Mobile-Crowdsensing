@@ -13,14 +13,22 @@ from . import ppo
 METRICS = ["delivery", "jain", "used", "efficiency", "reward", "latency_s", "collisions", "active_steps"]
 
 
-def validate(n, seed, worlds, method, guard):
+def validate(n, seed, worlds, method, guard, reserve=False, trim=False, saturate=False):
     keys = jax.random.split(jax.random.key(seed), worlds)
-    return jax.jit(lambda p: jax.vmap(lambda k: ppo.flight(p, k, n, method, guard=guard)[0])(keys))
+    return jax.jit(
+        lambda p: jax.vmap(
+            lambda k: ppo.flight(
+                p, k, n, method, guard=guard, reserve=reserve, trim=trim, saturate=saturate
+            )[0]
+        )(keys)
+    )
 
 
 def fit(args):
-    state, learn = ppo.build(args.seed, args.uavs, args.worlds, args.updates, args.guard)
-    check = validate(args.uavs, 96123, 32, "learned", args.guard)
+    state, learn = ppo.build(
+        args.seed, args.uavs, args.worlds, args.updates, args.guard, args.reserve, args.trim, args.saturate
+    )
+    check = validate(args.uavs, 96123, 32, "learned", args.guard, args.reserve, args.trim, args.saturate)
     best = -np.inf
     started = time.perf_counter()
     with (args.out / "validation.csv").open("w") as stream:
@@ -50,6 +58,10 @@ def fit(args):
             "updates": args.updates,
             "worlds": args.worlds,
             "guard": args.guard,
+            "reserve": args.reserve,
+            "trim": args.trim,
+            "saturate": args.saturate,
+            "sha256": train.digest(args.out / "best.npz"),
             "frames": args.updates * args.worlds * 500,
             "seconds": seconds,
             "device": jax.devices()[0].device_kind,
@@ -64,10 +76,21 @@ def test(args):
         model = ppo.init(args.seed) if name == "initial" else p
         metrics, tape = jax.jit(
             lambda net, method=name: ppo.flight(
-                net, jax.random.key(5531), args.uavs, method, jitter=False, trace=True, guard=args.guard
+                net,
+                jax.random.key(5531),
+                args.uavs,
+                method,
+                jitter=False,
+                trace=True,
+                guard=args.guard,
+                reserve=args.reserve,
+                trim=args.trim,
+                saturate=args.saturate,
             )
         )(model)
-        batch = np.asarray(validate(args.uavs, 5532, 128, name, args.guard)(model))
+        batch = np.asarray(
+            validate(args.uavs, 5532, 128, name, args.guard, args.reserve, args.trim, args.saturate)(model)
+        )
         result[name] = {
             "original": dict(zip(METRICS, np.asarray(metrics).tolist())),
             "shifted": dict(zip(METRICS, batch.mean(0).tolist())),
@@ -94,7 +117,20 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--checkpoint", type=Path)
     p.add_argument("--guard", action="store_true")
+    p.add_argument(
+        "--reserve", action="store_true", help="Recompute the feasible collection and upload split per UAV"
+    )
+    p.add_argument(
+        "--trim", action="store_true", help="Shorten the final approach within the active coverage disks"
+    )
+    p.add_argument(
+        "--saturate", action="store_true", help="Use feasible maximum time, learn approach slack"
+    )
     args = p.parse_args()
+    if args.saturate and not args.trim:
+        p.error("--saturate requires --trim")
+    if args.trim and not args.reserve:
+        p.error("--trim requires --reserve")
     if args.worlds % 4:
         p.error("Use a multiple of four worlds")
     args.out.mkdir(parents=True, exist_ok=False)

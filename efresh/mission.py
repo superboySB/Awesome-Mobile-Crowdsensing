@@ -66,14 +66,35 @@ def quality(state):
     return j.stack((delivery, fair, used, delivery * fair / j.maximum(used, 1e-6)))
 
 
-def transfer(bits, pos, move, duration, greedy):
+def capacity_time(demand, speed, rate, available):
+    """Tighten the backhaul reservation as small packets finish.
+
+    A tangent of sum(min(bits, speed*time)) upper bounds demand, so every
+    iterate is feasible, including a truncated iteration on a dense cluster.
+    """
+    peak = demand.max() / speed
+
+    def refine(t):
+        open_ = demand > speed * t
+        fixed = j.where(open_, 0.0, demand).sum()
+        bound = (available * rate - fixed) / (rate + speed * open_.sum())
+        return j.clip(bound, t, peak)
+
+    return refine(refine(refine(0.0)))
+
+
+def transfer(bits, pos, move, duration, greedy, reserve=False):
     snr, rate = channel(distance(pos - BS))
     mask = (bits > 0.001) & (distance(pos - POS) <= 60.0)
     count = mask.sum()
     speed = 0.4 / (count + 0.001)
     max_time = j.where(mask, bits, 0.0).max() / speed
     available = 60.0 - move
-    if greedy:
+    if reserve:
+        limit = capacity_time(j.where(mask, bits, 0.0), speed, rate, available)
+        # In this mode the model requests a fraction of feasible time.
+        duration = limit if greedy else limit * j.clip(duration / 60.0, 0, 1)
+    elif greedy:
         duration = j.minimum(max_time, available / (1 + speed * count / rate))
     collect = j.minimum(available, j.clip(duration, 0, 60))
     exploit = j.where(mask, j.minimum(bits, speed * collect), 0)
@@ -86,7 +107,7 @@ def transfer(bits, pos, move, duration, greedy):
     return sent, collect, tx * ratio, work * usage, penalty, snr, ratio
 
 
-def step(s, action, greedy=False):
+def step(s, action, greedy=False, reserve=False, detailed=False):
     """Action is dx,dy in map cells and collection fraction. Each row belongs to one UAV."""
     delta = j.clip(action[:, :2], -16, 16) * 62.5
     length = distance(delta)
@@ -100,21 +121,42 @@ def step(s, action, greedy=False):
     def service(data, item):
         p, travel, duration, power, wall = item
         active = power > 10 * travel
-        sent, collect, tx, eff, penalty, snr, ratio = transfer(data, p, travel, duration, greedy)
+        sent, collect, tx, eff, penalty, snr, ratio = transfer(data, p, travel, duration, greedy, reserve)
         sent = j.where(active, sent, 0.0)
         left = data - sent
         used = j.minimum(power, travel * 10 + collect * 5 + tx * 0.398)
         good = eff * sent.sum() / (0.01 * j.maximum(used, 1e-6))
         cost = wall + penalty + j.where(sent.sum() > 0, 0.0, left.sum() / s.initial.sum())
         feedback = j.stack((travel / 60.0, (travel + collect + tx) / 60.0, snr / 50.0, ratio))
-        return left, (used, j.where(active, good, 0.0), j.where(active, cost, 0.0), feedback, sent)
+        split = j.stack((travel, collect, tx)) if detailed else None
+        return left, (used, j.where(active, good, 0.0), j.where(active, cost, 0.0), feedback, sent, split)
 
-    bits, (used, gain, penalty, feedback, sent) = jax.lax.scan(
+    bits, (used, gain, penalty, feedback, sent, split) = jax.lax.scan(
         service, s.bits, (pos, move, action[:, 2] * 60, s.energy, blocked)
     )
     after = State(pos, bits, s.initial, s.energy - used, feedback)
     reward = fairness(after) * gain.mean() - penalty.mean()
-    return after, reward, (sent, feedback[:, 1] * 60, used, blocked)
+    result = (sent, feedback[:, 1] * 60, used, blocked)
+    return after, reward, (*result, split) if detailed else result
+
+
+def trim_leg(s, shift):
+    """Remove only a suffix of a checked flight, preserving its live sensor set.
+
+    Starting at the proposed endpoint, solve the quadratic intersection
+    with each covered sensor's 60 m disk along the reverse flight ray.
+    Leave 0.5 m slack at the most restrictive exit.
+    """
+    length = distance(shift)
+    direction = shift / length[:, None]
+    r = (s.pos + shift)[:, None] - POS
+    radius2 = j.square(r).sum(-1)
+    inside = (radius2 <= 60**2) & (s.bits > 0.001)
+    along = (r * direction[:, None]).sum(-1)
+    exit_distance = along + j.sqrt(j.maximum(0.0, along**2 + 60**2 - radius2))
+    room = j.where(inside, exit_distance, j.inf).min(-1)
+    remove = j.where(inside.any(-1), j.clip(room - 0.5, 0.0, length), 0.0)
+    return shift * (1 - remove / length)[:, None]
 
 
 def guide(s, guard=False):

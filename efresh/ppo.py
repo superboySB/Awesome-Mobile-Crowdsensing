@@ -35,7 +35,18 @@ def policy(p, carry, features):
     return (c, h), (z @ p[2], (z @ p[3])[..., 0])
 
 
-def flight(p, seed, n, method="learned", jitter=True, trace=False, guard=False):
+def flight(
+    p,
+    seed,
+    n,
+    method="learned",
+    jitter=True,
+    trace=False,
+    guard=False,
+    reserve=False,
+    trim=False,
+    saturate=False,
+):
     a, b = jax.random.split(seed)
     s = m.reset(a, n, jitter)
     h = (j.zeros((n, WIDTH)), j.zeros((n, WIDTH)))
@@ -48,7 +59,7 @@ def flight(p, seed, n, method="learned", jitter=True, trace=False, guard=False):
         z = mu + (STD * noise if method == "train" else 0.0)
         delta = (target - s.pos) / 62.5
         # A learned correction handles partially emptied groups of sensors.
-        move = delta + 0.45 * j.tanh(z[:, :2])
+        move = delta + (0.20 if saturate else 0.45) * j.tanh(z[:, :2])
         ratio = duration / 60 * j.clip(1.0 + 0.45 * j.tanh(z[:, 2]), 0, 1.5)
         if guard:
             corrected = s.pos + 62.5 * move
@@ -61,13 +72,44 @@ def flight(p, seed, n, method="learned", jitter=True, trace=False, guard=False):
             command = j.column_stack((noise[:, :2], 0.5 + 0.5 * j.tanh(noise[:, 2])))
         if method == "greedy":
             command = j.column_stack((delta, duration / 60))
+        if reserve and method != "random":
+            # Validate the actual endpoint, including the distance limit.
+            # The first-hop waypoint can also be unsafe in a blocked pocket.
+            shift = command[:, :2] * 62.5
+            shift *= j.minimum(1.0, 999.9 / m.distance(shift))[:, None]
+            endpoint = s.pos + shift
+            invalid = m.crosses(s.pos, endpoint, m.WALLS) | ((endpoint < 0) | (endpoint >= 993.75)).any(-1)
+            shift = j.where(invalid[:, None], 0.0, shift)
+            if trim:
+                clipped = m.trim_leg(s, shift)
+                if saturate and method != "greedy":
+                    # Let the third action choose how far inside the disk
+                    # to stop, rather than how much demand to leave behind.
+                    fraction = jax.nn.sigmoid(3 * z[:, 2:3] - 2)
+                    shift = clipped + (shift - clipped) * fraction
+                else:
+                    shift = clipped
+            fraction = j.clip(1.0 + 0.25 * j.tanh(z[:, 2]), 0, 1)
+            if saturate:
+                fraction = j.ones_like(fraction)
+            command = j.column_stack((shift / 62.5, fraction))
         if method != "random":
             command = j.where((s.bits > 0.001).any(), command, 0.0)
-        nxt, reward, (sent, latency, cost, hits) = m.step(s, command, method == "greedy")
+        nxt, reward, (sent, latency, cost, hits, *details) = m.step(
+            s, command, method == "greedy", reserve and method != "random", detailed=trace
+        )
         if trace:
-            row = (nxt.pos, sent.sum(-1), cost, hits)
+            row = (nxt.pos, sent.sum(-1), cost, hits, sent, details[0], reward)
         elif method == "train":
-            row = (x, z, mu, v, (reward * 0.2 + sent.sum(-1) * 0.05 - cost * 0.001), h)
+            if saturate:
+                credit = sent.sum(-1) * 0.20 - cost * 0.009
+            elif trim:
+                # Emphasize delivered data per joule over counting successful
+                # slots. Preserve the unshaped environment metric in reports.
+                credit = reward * 0.02 + sent.sum(-1) * 0.15 - cost * 0.01
+            else:
+                credit = reward * 0.2 + sent.sum(-1) * 0.05 - cost * 0.001
+            row = (x, z, mu, v, credit, h)
         else:
             row = None
         return (nxt, next_h), (j.array([reward, latency.max(), hits.sum(), sent.sum()]), row)
@@ -98,7 +140,7 @@ def loss(net, data):
     return -surrogate.mean() + 0.1 * optax.huber_loss(v, ret).mean()
 
 
-def build(seed, n, worlds, updates, guard=False):
+def build(seed, n, worlds, updates, guard=False, reserve=False, trim=False, saturate=False):
     p = init(seed)
     opt = optax.chain(
         optax.clip_by_global_norm(0.5),
@@ -108,9 +150,12 @@ def build(seed, n, worlds, updates, guard=False):
     @jax.jit
     def update(state, key):
         k1, k2 = jax.random.split(key)
-        stats, data = jax.vmap(lambda k: flight(state[0], k, n, "train", guard=guard), out_axes=1)(
-            jax.random.split(k1, worlds)
-        )
+        stats, data = jax.vmap(
+            lambda k: flight(
+                state[0], k, n, "train", guard=guard, reserve=reserve, trim=trim, saturate=saturate
+            ),
+            out_axes=1,
+        )(jax.random.split(k1, worlds))
         x, z, mu, v, reward, h = data
         adv = gae(reward, v, 0.99, 0.95)
         ret = adv + v
