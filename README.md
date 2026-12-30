@@ -1,5 +1,7 @@
 # 人机协同采集 · FD-MAPPO 与 Cubic Map
 
+[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+
 六架无人机和移动行人共享校园内的采集任务。无人机要记住尚未完成的区域，绕开建筑，并及时前往充电站。
 
 [![人机协同采集 · FD-MAPPO 与 Cubic Map的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
@@ -39,3 +41,16 @@ BACKEND=gpu GPU=0 ./human-drone train --city KAIST --updates 6000 \
 两城三个训练组共 3,520 万团队步。[NCSU](release/steer/NCSU/paired.json) 采集率从 31.02% 升至 32.19%，最终否决从 12.51 降至 5.44。即使经过训练，策略仍频繁依赖局部调整。查看[相同需求、相同动作噪声的配对实验](docs/reproduce.md)核对启用和关闭航前检查的差异。
 
 本分支保留 JAX 基座源码和历史实验脚本。通用模型、录制和基座说明见 [jax 主分支](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax)。
+
+## 从模型推理到视频
+
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+
+```bash
+./replay-task runs/replay-check
+./mcs-docker -m mcs.recording jax-human-drone-sc --regenerated runs/replay-check
+scripts/record.sh build
+scripts/record.sh runs/replay-check runs/movie
+```
