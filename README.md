@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+这里的图是车辆间的社交关系，策略选择贡献与激励。输入没有 GPS 轨迹。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 每局发布 64 个任务。十辆车独立选择贡献量，按比例分账，并从社交网络获得额外收益。下面的图来自同一个测试局，展示按剩余轮次调整贡献的 IPPO 和逐车单轮最佳应对。每一列对应一个任务，颜色越深贡献越多。
 
 ![从第 1 轮到第 64 轮的逐车贡献](showcase/preview.svg)
