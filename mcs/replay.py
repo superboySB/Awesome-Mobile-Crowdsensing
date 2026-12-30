@@ -14,7 +14,7 @@ def from_trace(world, label, trace):
     """Adapt the second result of episode.evaluate(..., trace=True) after the JAX scan."""
     from .world import DT
 
-    start, stats, (states, _, links, relay) = trace
+    start, stats, (states, actions, links, relay) = trace
     c, scene = world.c, world.map
     steps = np.arange(1, c.horizon + 1)
 
@@ -26,11 +26,20 @@ def from_trace(world, label, trace):
 
     age, wait, served = history("age"), history("wait"), history("served")
     calls = (np.arange(c.horizon + 1)[:, None] >= np.asarray(world.when)) & (served == 0)
+    charging = np.zeros_like(actions, dtype=bool)
+    if c.charging:
+        distance = np.linalg.norm(
+            np.asarray(states.pos)[:, :, None, :] - np.asarray(world.stations), axis=-1
+        )
+        charging = (np.asarray(actions) == 0) & (distance.min(-1) <= 100.0)
     return {
         "label": label,
         "city": c.city,
         "dt": DT,
         "n_drones": c.drones,
+        "battery": c.battery,
+        "road_map": c.road_map if c.road else None,
+        "charging": prepend(charging, np.zeros(c.agents, bool)),
         **{k: np.asarray(getattr(scene, k)) for k in ("bounds", "extent", "nodes", "edges", "zones")},
         "stations": np.asarray(world.stations),
         "agents": history("pos"),
@@ -180,6 +189,8 @@ def _project(runs):
         "source": _source(first),
         "dt": float(first["dt"]),
         "drones": int(first["n_drones"]),
+        "battery": first.get("battery"),
+        "road_map": first.get("road_map"),
         "bounds": np.asarray(first["bounds"]).tolist(),
         "extent": extent.tolist(),
         "scale": scale,
@@ -194,6 +205,7 @@ def _project(runs):
                 "poi": points(r["poi"]),
                 "aoi": np.asarray(r["aoi"]).tolist(),
                 "energy": np.asarray(r["energy"]).tolist(),
+                "charging": np.asarray(r.get("charging", np.zeros_like(r["energy"])), int).tolist(),
                 "visible": np.asarray(r["visible"], int).tolist(),
                 "emergency": np.asarray(r["emergency"], int).tolist(),
                 "links": [np.argwhere(a).tolist() for a in r["links"]],
@@ -328,7 +340,7 @@ _HTML = r"""<!doctype html>
 :root{--ink:#132f45;--dim:#4f697b;--line:#cbdadf;--teal:#006f69;--orange:#ad4e13}
 *{box-sizing:border-box}
 body{margin:0;background:#edf3f5;color:var(--ink);font:14px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1280px;margin:auto;padding:22px 24px 44px}
+main{max-width:1210px;margin:auto;padding:16px 24px 44px}
 .row,header,nav,aside,.head,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 header,.head{justify-content:space-between}
 h1,h2,p{margin:0}h1{font-size:clamp(22px,2.5vw,31px)}h2{font-size:17px}
@@ -338,7 +350,7 @@ button,select{border:1px solid var(--line);color:var(--ink);font:inherit;backgro
 button:hover,select:hover{border-color:var(--teal)}
 :focus-visible{outline:3px solid #2fb2ce;outline-offset:2px}
 nav,section,article{border-radius:14px;background:white;border:1px solid var(--line)}
-nav{padding:12px 16px;margin:16px 0 12px}
+nav{padding:8px 16px;margin:10px 0}
 #play{background:var(--teal);color:white;border-color:var(--teal);font-weight:600;min-width:72px}
 #clock{font:600 16px monospace;min-width:118px;text-align:center}
 input{cursor:pointer;accent-color:var(--teal);margin:0 5px 0 0;vertical-align:middle}
@@ -389,7 +401,7 @@ footer{line-height:1.9}
  </div>
  <div class="row">
  <label><input type="checkbox" id="links" checked>服务与中继</label>
- <select id="trail" aria-label="轨迹长度"><option value="0">全部轨迹</option><option value="12">近 12 步</option><option value="-1">隐藏轨迹</option></select>
+ <select id="trail" aria-label="轨迹长度"><option value="0">全部轨迹</option><option value="12" selected>近 12 步</option><option value="-1">隐藏轨迹</option></select>
  <button id="reset">复位地图</button>
  </div>
 </aside>
@@ -402,6 +414,7 @@ footer{line-height:1.9}
  <canvas id="chart" aria-label="按仿真步比较所选指标，点击跳转"></canvas>
 </article>
 <footer>空格播放或暂停，左右键单步移动，点击曲线跳转。拖动地图平移，滚轮同步缩放，指向目标查看经纬度、信息年龄或剩余电量。
+绿色圆环表示本时隙在充电，红色圆环表示电量耗尽。响应率按已响应数除以全局总请求数计算。
 白色虚线表示本步成功采集或响应，紫色虚线表示无人机与车辆间的实际中继。应急点响应后消失。轨迹按决策时刻直线连接，图中为单局记录。</footer>
 </main>
 <script type="application/json" id="data"><!--data--></script>
@@ -411,7 +424,7 @@ const $=id=>document.getElementById(id);
 const d=JSON.parse($("data").textContent), runs=d.runs, last=runs[0].agents.length-1;
 const cards=[], colours=["#006f69","#ad4e13"], fields=["aoi","violation","response","energy"];
 let frame=last, playing=false, timer, view=[0,0,560,520], drag=null;
-$("source").textContent=d.source;
+$("source").textContent=d.source+(d.road_map===null?"":" · 路网 "+d.road_map)+(d.battery?" · 每台 "+(d.battery/1000)+" kJ":"");
 $("scene").textContent=d.drones+" 架无人机 · "+(runs[0].agents[0].length-d.drones)+" 辆车 · 每步 "+d.dt+" 秒";
 $("time").max=last;
 if(runs.length===1)$("pair").className="single";
@@ -425,7 +438,7 @@ function draw(card){
  const r=runs[card.select.selectedIndex], a=r.agents[frame], points=r.poi[frame];
  const visible=r.visible[frame], alert=r.emergency[frame];
  card.values.forEach((e,i)=>e.textContent=value(fields[i],r.metrics[fields[i]][frame]));
- card.stats.textContent="待响应 "+alert.filter((x,i)=>x&&visible[i]).length+" · 服务 "+r.links[frame].length;
+ card.stats.textContent="待响应 "+alert.filter((x,i)=>x&&visible[i]).length+" · 服务 "+r.links[frame].length+" · 充电 "+r.charging[frame].filter(Boolean).length;
  card.map.setAttribute("viewBox",view.join(" "));
  const span=+$("trail").value, start=span>0?Math.max(0,frame-span):0;
  let shapes="";
@@ -446,7 +459,11 @@ function draw(card){
    for(const [i,j] of r.relay[frame])shapes+=line(a[i],a[d.drones+j],"#d9a0ff");
  }
  points.forEach((p,i)=>{if(visible[i]&&alert[i])shapes+=icon("alert",p)});
- a.forEach((p,i)=>{shapes+=icon(i<d.drones?"uav":"car",p)});
+ a.forEach((p,i)=>{
+   const empty=r.energy[frame][i]<=0, active=r.charging[frame][i];
+   if(empty||active) shapes+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="13" fill="none" stroke="'+(empty?"#ff737b":"#a3f08e")+'" stroke-width="3"/>';
+   shapes+=icon(i<d.drones?"uav":"car",p);
+ });
  card.map.querySelector("g").innerHTML=shapes;
  const metres=100/d.scale*view[2]/560;
  const length=[1,2,5,10,20,50,100,200,500,1000,2000].filter(m=>m<=metres).pop()||1;
