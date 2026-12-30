@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+NCSU 和 Purdue 使用各自的有向校园路网。可隐藏底图，单看车辆路径和空地中继。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 车辆依据真实有向路网选择下一个路口。飞机在空中采集数据，经最近的车辆用 NOMA 中继。团队要兼顾采集量、失败链路、公平性与耗电。
 
 [![hi-MADRL · 双机双车的校园协作的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
