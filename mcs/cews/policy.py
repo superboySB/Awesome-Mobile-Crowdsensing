@@ -151,7 +151,7 @@ def make_emd(seed):
 
 
 def curiosity(net, start, end, heading):
-    """EMD trains both embeddings. Only navigation enters the forward model."""
+    """Shared position embeddings are optionally frozen by the learner."""
     x = j.concatenate((net["embedding"][start], jax.nn.one_hot(heading, 8)), -1)
     diff = mlp(net["forward"], x) - net["embedding"][end]
     return .5 * (diff ** 2).sum(-1).mean(-1)

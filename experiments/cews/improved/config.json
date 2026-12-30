@@ -1,0 +1,13 @@
+{
+  "seed": 1,
+  "rounds": 5000,
+  "worlds": 8,
+  "eta": 0.3,
+  "epochs": 4,
+  "minibatches": 4,
+  "lr": 0.0003,
+  "imitation": 0.25,
+  "every": 25,
+  "stock": 40.0,
+  "stabilized": true
+}

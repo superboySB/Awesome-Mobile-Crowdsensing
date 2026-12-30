@@ -77,9 +77,11 @@ def main():
     parser.add_argument("--rounds", type=int, default=2500)
     parser.add_argument("--imitation", type=float, default=.25)
     parser.add_argument("--stock", type=float, default=40.)
+    parser.add_argument("--stabilized", action="store_true", help="Freeze EMD targets and discount revisits")
     args = parser.parse_args()
     if args.command == "train":
-        cfg = Train(rounds=args.rounds, imitation=args.imitation, eta=.3 if args.variant == "emd" else 0., stock=args.stock)
+        cfg = Train(rounds=args.rounds, imitation=args.imitation, eta=.3 if args.variant == "emd" else 0.,
+                    stock=args.stock, stabilized=args.stabilized)
         train(cfg, args.run / args.variant)
     else:
         from .report import evaluate
