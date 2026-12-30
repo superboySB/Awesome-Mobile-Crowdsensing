@@ -1,12 +1,12 @@
 # SIMS · Ciao 用户下一次会评价哪类商品
 
-[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+[完整录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json) · [原始图解](showcase/preview.svg)
 
 这里的图连接商品、用户和邻居。Ciao 兴趣预测数据没有可用的地理坐标。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
 
 输入截至前一天的个人和邻居历史，对 28 类商品排序。接下来的 119 周里，**53,010 条评论**上的平均倒数排名为共评关系模型 0.59878、仅个人序列加全局趋势 0.60203、仅个人历史频次 0.57828。这次控制训练量后，关闭邻居输入的模型依然领先。
 
-![测试期每周的模型和历史频次 MRR](showcase/preview.svg)
+[![测试期逐周的商品类别预测与模型排名指标](showcase/replay.gif)](showcase/replay.mp4)
 
 [交互回放](showcase/replay.html)　·　[逐帧数据](showcase/trace.json)　·　[校验清单](showcase/manifest.json)　·　[原实验与复现细节](docs/reproduce.md)
 
@@ -90,13 +90,15 @@ BACKEND=gpu GPU=0 ./mcs-docker -m sims train runs/personal_trend \
 
 ## 从模型推理到视频
 
-[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页、MP4 和 GIF 的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
 
-先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，在 `runs/movie/` 生成 MP4 和循环 GIF。动图从录屏中等间隔抽取至多 80 帧，完整时序见交互回放。
 
 ```bash
 ./replay-task runs/replay-check
 ./mcs-docker -m mcs.recording jax-sims --regenerated runs/replay-check
 scripts/record.sh build
 scripts/record.sh runs/replay-check runs/movie
+# 只用仓库内的 MP4 重新生成 README 动图
+scripts/record.sh preview showcase runs/preview
 ```
