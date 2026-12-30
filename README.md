@@ -15,48 +15,132 @@ called [Warp-Drive](https://catalog.ngc.nvidia.com/orgs/partners/teams/salesforc
 an extremely fast end-to-end reinforcement learning architecture on a single or multiple Nvidia GPUs.
 
 ## Related Papers of our group
-- [Ensuring Threshold AoI for UAV-assisted Mobile Crowdsensing by Multi-Agent Deep Reinforcement Learning with Transformer](https://ieeexplore.ieee.org/abstract/document/10181012)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ucs-aoi-threshold)
-- [Exploring both Individuality and Cooperation for Air-Ground Spatial Crowdsourcing by Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/10184585)
-  <br>[Official code](https://github.com/BIT-MCS/hi-MADRL) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-hi-madrl)
-- [Air-Ground Spatial Crowdsourcing with UAV Carriers by Geometric Graph Convolutional Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/10184614)
-  <br>Code — *comming soon*
-- [Delay Sensitive Energy-Efficient UAV Crowdsensing by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9540290)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-eFresh) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-efresh)
-- [Human-Drone Collaborative Spatial Crowdsourcing by Memory-Augmented and Distributed Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9835559)
-  <br>[Official code](https://github.com/BIT-MCS/human_drone_SC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-human-drone-sc)
-- [AoI-minimal UAV Crowdsensing by Model-based Graph Convolutional Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9796732)
-  <br>[Official code](https://github.com/BIT-MCS/GCRL-min-AoI) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-gcrl-min-aoi)
-- [Energy-Efficient 3D Vehicular Crowdsourcing for Disaster Response by Distributed Deep Reinforcement Learning](https://dl.acm.org/doi/abs/10.1145/3447548.3467070)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-DisasterVC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-disastervc)
-- [Mobile Crowdsensing for Data Freshness: A Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/9488791)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-freshMCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-freshmcs)
-- [Social-Aware Incentive Mechanism for Vehicular Crowdsensing by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9173810)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-SIM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-sim)
-- [Distributed and Energy-Efficient Mobile Crowdsensing with Charging Stations by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8821415)
-  <br>[Official code](https://github.com/BIT-MCS/e-Divert) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-e-divert)
-- [Free Market of Multi-Leader Multi-Follower Mobile Crowdsensing: An Incentive Mechanism Design by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8758205)
-  <br>Code — *comming soon*
-- [Energy-Efficient Mobile Crowdsensing by Unmanned Vehicles: A Sequential Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/8944303)
-  <br>Code — *comming soon*
-- [Energy-Efficient UAV Crowdsensing with Multiple Charging Stations by Deep Learning](https://ieeexplore.ieee.org/abstract/document/9155535)
-  <br>[Official code](https://github.com/BIT-MCS/jPPO-ConvNTM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-jppo-convntm)
-- [Multi-Task-Oriented Vehicular Crowdsensing: A Deep Learning Approach](https://ieeexplore.ieee.org/abstract/document/9155393)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-MTVCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-mtvcs)
-- [Distributed Energy-Efficient Multi-UAV Navigation for Long-Term Communication Coverage by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8676325)
-  <br>Code — *comming soon*
-- [Curiosity Driven Energy-Efficient Worker Scheduling in Vehicular Crowdsourcing: A Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/9101657)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-CEWS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-cews)
-- [Blockchain-enabled Data Collection and Sharing for Industrial IoT with Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8594641)
-  <br>Code — *comming soon*
-- [Energy-efficient distributed mobile crowd sensing: A deep learning approach](https://ieeexplore.ieee.org/abstract/document/8664596)
-  <br>[Official code](https://github.com/BIT-MCS/Edics) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-edics)
-- [Online Quality-Aware Incentive Mechanism for Mobile Crowd Sensing with Extra Bonus](https://ieeexplore.ieee.org/abstract/document/8502067)
-  <br>Code — *comming soon*
-- [Energy-efficient UAV control for effective and fair communication coverage: A deep reinforcement learning approach](https://ieeexplore.ieee.org/abstract/document/8432464)
-  <br>[Official code](https://github.com/BIT-MCS/DRL-EC3) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ec3)
-- [Learning-based Energy-Efficient Data Collection by Unmanned Vehicles in Smart Cities](https://ieeexplore.ieee.org/abstract/document/8207610/)
-  <br>Code — *comming soon*
+
+### 01 · [Ensuring Threshold AoI for UAV-assisted Mobile Crowdsensing by Multi-Agent Deep Reinforcement Learning with Transformer](https://ieeexplore.ieee.org/abstract/document/10181012)
+
+![UAVs collect updates from city sensors. Data age rises between updates and drops after reception.](docs/papers/threshold-aoi.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-UCS-AoI-Threshold) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ucs-aoi-threshold)
+
+### 02 · [Exploring both Individuality and Cooperation for Air-Ground Spatial Crowdsourcing by Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/10184585)
+
+![Two teams divide urban sensing work. UAVs exchange data with ground vehicles on the road.](docs/papers/air-ground-cooperation.svg)
+
+[Official code](https://github.com/BIT-MCS/hi-MADRL) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-hi-madrl)
+
+### 03 · [Air-Ground Spatial Crowdsourcing with UAV Carriers by Geometric Graph Convolutional Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/10184614)
+
+![Ground vehicles carry and recharge UAVs at road stops. A UAV flies away from the road to collect data.](docs/papers/uav-carriers.svg)
+
+Code — *comming soon*
+
+### 04 · [Delay Sensitive Energy-Efficient UAV Crowdsensing by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9540290)
+
+![Within a time slot, a UAV flies to a sensing site, collects packets and sends them to a base station before the deadline.](docs/papers/delay-sensitive.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-eFresh) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-efresh)
+
+### 05 · [Human-Drone Collaborative Spatial Crowdsourcing by Memory-Augmented and Distributed Multi-Agent Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9835559)
+
+![A pedestrian and a UAV cover different points. A layered Cubic Map stores spatial observations for later decisions.](docs/papers/human-drone.svg)
+
+[Official code](https://github.com/BIT-MCS/human_drone_SC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-human-drone-sc)
+
+### 06 · [AoI-minimal UAV Crowdsensing by Model-based Graph Convolutional Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9796732)
+
+![A graph relates aerial collectors and moving users. Predicted positions inform a search over candidate UAV paths.](docs/papers/graph-planning.svg)
+
+[Official code](https://github.com/BIT-MCS/GCRL-min-AoI) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-gcrl-min-aoi)
+
+### 07 · [Energy-Efficient 3D Vehicular Crowdsourcing for Disaster Response by Distributed Deep Reinforcement Learning](https://dl.acm.org/doi/abs/10.1145/3447548.3467070)
+
+![UAVs change altitude around damaged buildings to receive data from monitoring cameras.](docs/papers/disaster-response.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-DisasterVC) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-disastervc)
+
+### 08 · [Mobile Crowdsensing for Data Freshness: A Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/9488791)
+
+![Multiple sensor streams reach a UAV antenna array. Scheduling determines which sources send a fresh update.](docs/papers/multi-antenna.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-freshMCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-freshmcs)
+
+### 09 · [Social-Aware Incentive Mechanism for Vehicular Crowdsensing by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/9173810)
+
+![Vehicles in a social graph choose sensing contributions under a shared task budget.](docs/papers/social-incentives.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-SIM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-sim)
+
+### 10 · [Distributed and Energy-Efficient Mobile Crowdsensing with Charging Stations by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8821415)
+
+![Unmanned collectors detour around obstacles to reach sensing sites and stations with limited remaining charge.](docs/papers/charging-detour.svg)
+
+[Official code](https://github.com/BIT-MCS/e-Divert) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-e-divert)
+
+### 11 · [Free Market of Multi-Leader Multi-Follower Mobile Crowdsensing: An Incentive Mechanism Design by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8758205)
+
+![Competing task publishers offer payments. Mobile participants choose tasks and send observations back to the publishers.](docs/papers/sensing-market.svg)
+
+Code — *comming soon*
+
+### 12 · [Energy-Efficient Mobile Crowdsensing by Unmanned Vehicles: A Sequential Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/8944303)
+
+![An unmanned vehicle moves between data locations and charging stations. A recurrent policy uses past observations to select the next action.](docs/papers/sequential-collection.svg)
+
+Code — *comming soon*
+
+### 13 · [Energy-Efficient UAV Crowdsensing with Multiple Charging Stations by Deep Learning](https://ieeexplore.ieee.org/abstract/document/9155535)
+
+![A shared policy reads and writes a spatial memory to coordinate UAV sensing and charging decisions.](docs/papers/charging-memory.svg)
+
+[Official code](https://github.com/BIT-MCS/jPPO-ConvNTM) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-jppo-convntm)
+
+### 14 · [Multi-Task-Oriented Vehicular Crowdsensing: A Deep Learning Approach](https://ieeexplore.ieee.org/abstract/document/9155393)
+
+![A common policy is trained across task maps with different data locations and obstacles.](docs/papers/multi-task.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-MTVCS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-mtvcs)
+
+### 15 · [Distributed Energy-Efficient Multi-UAV Navigation for Long-Term Communication Coverage by Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8676325)
+
+![Connected UAVs navigate using local information and maintain overlapping coverage for mobile ground users.](docs/papers/uav-network.svg)
+
+Code — *comming soon*
+
+### 16 · [Curiosity Driven Energy-Efficient Worker Scheduling in Vehicular Crowdsourcing: A Deep Reinforcement Learning Approach](https://ieeexplore.ieee.org/abstract/document/9101657)
+
+![A vehicle explores a sparsely visited area. A mismatch between predicted and observed features provides an exploration signal.](docs/papers/curiosity.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-CEWS) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-cews)
+
+### 17 · [Blockchain-enabled Data Collection and Sharing for Industrial IoT with Deep Reinforcement Learning](https://ieeexplore.ieee.org/abstract/document/8594641)
+
+![Industrial devices send readings to a mobile collector. A blockchain network supports sharing among authorized parties.](docs/papers/industrial-iot.svg)
+
+Code — *comming soon*
+
+### 18 · [Energy-efficient distributed mobile crowd sensing: A deep learning approach](https://ieeexplore.ieee.org/abstract/document/8664596)
+
+![Mobile collectors use local observations to choose routes between sites with different amounts of data.](docs/papers/distributed-sensing.svg)
+
+[Official code](https://github.com/BIT-MCS/Edics) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-edics)
+
+### 19 · [Online Quality-Aware Incentive Mechanism for Mobile Crowd Sensing with Extra Bonus](https://ieeexplore.ieee.org/abstract/document/8502067)
+
+![Participants arrive at different times. The platform allocates base payments and an extra bonus for quality contributions.](docs/papers/quality-bonus.svg)
+
+Code — *comming soon*
+
+### 20 · [Energy-efficient UAV control for effective and fair communication coverage: A deep reinforcement learning approach](https://ieeexplore.ieee.org/abstract/document/8432464)
+
+![A gateway UAV provides satellite backhaul. Connected aerial base stations balance their energy use against fair service for ground users.](docs/papers/fair-coverage.svg)
+
+[Official code](https://github.com/BIT-MCS/DRL-EC3) · [JAX refactor](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/tree/jax-drl-ec3)
+
+### 21 · [Learning-based Energy-Efficient Data Collection by Unmanned Vehicles in Smart Cities](https://ieeexplore.ieee.org/abstract/document/8207610/)
+
+![A self-driving charging vehicle follows the road to meet a UAV after an aerial data collection flight.](docs/papers/mobile-charging.svg)
+
+Code — *comming soon*
 
 
 ## Install up-to-date image
