@@ -1,12 +1,12 @@
 # DRL-SIM · 十辆车如何分配有限电量
 
-[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+[完整录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json) · [原始图解](showcase/preview.svg)
 
 这里的图是车辆间的社交关系，策略选择贡献与激励。输入没有 GPS 轨迹。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
 
-每局发布 64 个任务。十辆车独立选择贡献量，按比例分账，并从社交网络获得额外收益。下面的图来自同一个测试局，展示按剩余轮次调整贡献的 IPPO 和逐车单轮最佳应对。每一列对应一个任务，颜色越深贡献越多。
+每局发布 64 个任务。十辆车独立选择贡献量，按比例分账，并从社交网络获得额外收益。动图展示按剩余轮次调整贡献的 IPPO 策略。[同局对照图](showcase/preview.svg)另列逐车单轮最佳应对。每一列对应一个任务，颜色越深贡献越多。
 
-![从第 1 轮到第 64 轮的逐车贡献](showcase/preview.svg)
+[![IPPO 下十辆车的逐轮贡献、收益和剩余能量](showcase/replay.gif)](showcase/replay.mp4)
 
 [交互回放](showcase/replay.html)　·　[逐帧数据](showcase/trace.json)　·　[校验清单](showcase/manifest.json)　·　[原实验与复现细节](docs/reproduce.md)
 
@@ -79,13 +79,15 @@ done
 
 ## 从模型推理到视频
 
-[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页、MP4 和 GIF 的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
 
-先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，在 `runs/movie/` 生成 MP4 和循环 GIF。动图从录屏中等间隔抽取至多 80 帧，完整时序见交互回放。
 
 ```bash
 ./replay-task runs/replay-check
 ./mcs-docker -m mcs.recording jax-drl-sim --regenerated runs/replay-check
 scripts/record.sh build
 scripts/record.sh runs/replay-check runs/movie
+# 只用仓库内的 MP4 重新生成 README 动图
+scripts/record.sh preview showcase runs/preview
 ```
