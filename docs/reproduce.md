@@ -42,6 +42,8 @@ unset BACKEND GPU
 
 `./replay-task` 使用 CPU 读取 NCSU 的 `gain` 权重，按原始 100 点需求、种子 9832 逐步推理。两辆车的路段按 GraphML 转弯几何和最短路重建。菱形是飞机，方形是车辆，黑色虚线为中继分配，彩色虚线是实际成功采集。每帧 `links` 三元组是设备、采集点和成功量。校验器核对各点和各设备的数据守恒、轨迹起止节点、能效模型哈希与网页内容。未提交原始移动用户 CSV。运行上面的 `--moving` 与 `hi.view` 可离线查看真实移动实验。
 
+同一个 NCSU 固定点场景、种子 9832、相同权重下，[CPU 单局回放](../showcase/trace.json)的能效为 8.190，采集率为 84.32%。[GPU 批量评测](../experiments/hi/NCSU/gain/static/results.json)中 `gain.original` 的能效为 8.380，采集率为 85.18%。录屏和评测各自执行推理。跨设备和批次的浮点差异可能改变离散路口选择并影响后续轨迹。
+
 ## 原始重建与对照
 
 [上游快照](https://github.com/BIT-MCS/hi-MADRL/tree/dc07fcf6691cec271c7db9b0311433de70756a22)同时提供聚类点和移动用户。核对 `runs/pretrained_output_*/params.json` 与 `BaseRoadmapEnv._movement` 后，主实验采用各校固定的 100 个聚类点。移动用户作为额外的零样本迁移实验。采用 JAX 重新实现混合动作 PPO、i-EOI、h-CoPO、NOMA 中继和有向路网，训练 8 组各 640 万团队时隙。
