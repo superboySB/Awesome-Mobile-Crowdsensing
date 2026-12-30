@@ -46,7 +46,7 @@ def _observe(world, s):
     state = jnp.concatenate(
         (vehicles.ravel(), _grid(xy / m.extent, age).ravel(), calls.ravel(), jnp.array([time]))
     )
-    return vector, grids, state, options[1].astype(jnp.float32)
+    return vector, grids, state, policy.control_mask(world, s, options).astype(jnp.float32)
 
 
 class RLlibCrowdSim(MultiAgentEnv):
