@@ -1,8 +1,8 @@
 """Load the bundled traces and build fixed-shape tables for JAX.
 
 The frame is east/north in metres, with the origin at the south-west corner.
-The CSVs swap longitude and latitude columns. Use their named metric columns
-instead of the old angular grid coordinates.
+Use each trajectory's named metric columns instead of the old angular grid
+coordinates. San Francisco street geometry is projected into that map frame.
 """
 
 from __future__ import annotations
@@ -17,9 +17,15 @@ from typing import NamedTuple
 
 import numpy as np
 
+from .tracks import read_tracks
+
 _DATA = Path(__file__).resolve().parents[1] / "datasets"
 _CITIES = {
-    "kaist": ("KAIST", ((127.3475, 36.3597), (127.3709, 36.3793)), (2100.207579, 2174.930951)),
+    "kaist": (
+        "KAIST",
+        ((127.3475, 36.3597), (127.3709, 36.3793)),
+        (2100.207579, 2174.930951),
+    ),
     "sf": ("Sanfrancisco", ((-122.4620, 37.7441), (-122.3829, 37.8137)), (6951, 7734)),
 }
 # Legacy Sanfrancisco/env_config.py rectangles in its 7910 x 6960 grid.
@@ -48,27 +54,7 @@ class Scene(NamedTuple):
     zones: np.ndarray  # [Z,4], rectangular no-fly zones (west,south,east,north)
     nodes: np.ndarray  # [R,2], road vertices in metres
     neighbors: np.ndarray  # [R,9], stay/E/W/N/S/NE/SE/NW/SW, unavailable -> self
-    edges: np.ndarray  # [E,2], pairs of vertex indices, both directions
-
-
-def _traces(path: Path) -> np.ndarray:
-    with path.open() as stream:
-        header = stream.readline().strip().split(",")
-        cols = [header.index(k) for k in ("id", "timestamp", "x_distance", "y_distance")]
-        rows = np.loadtxt(stream, delimiter=",", usecols=cols, ndmin=2)
-    if not rows.size or not np.isfinite(rows).all():
-        raise ValueError(f"Empty or non-finite trajectory data in {path}")
-    rows = rows[np.lexsort((rows[:, 0], rows[:, 1]))]
-    ids = np.unique(rows[:, 0])
-    times = np.unique(rows[:, 1])
-    if (
-        len(rows) != len(ids) * len(times)
-        or not np.all(np.diff(times) == 15)
-        or not np.array_equal(rows[:, 0], np.tile(ids, len(times)))
-        or not np.array_equal(rows[:, 1], np.repeat(times, len(ids)))
-    ):
-        raise ValueError(f"Expected exactly one record per id every 15 seconds in {path}")
-    return rows[:, 2:].reshape(len(times), len(ids), 2)
+    edges: np.ndarray  # [E,2], directed pairs of vertex indices
 
 
 def _static(directory: Path, city: str) -> tuple[np.ndarray, np.ndarray]:
@@ -137,13 +123,25 @@ def _roads(directory: Path, bounds: np.ndarray, extent: np.ndarray, road_map: in
 
 
 def _grid(extent: np.ndarray):
-    """Synthetic four-connected fallback for SF, which has no bundled road graph."""
+    """The synthetic four-connected graph used by legacy SF experiments."""
     axes = [np.linspace(0, size, math.ceil(size / _CAR_STEP) + 1) for size in extent]
     nodes = np.stack(np.meshgrid(*axes), axis=-1).reshape(-1, 2)
     idx = np.arange(len(nodes), dtype=np.int32).reshape(-1, len(axes[0]))
     horizontal = np.stack([idx[:, :-1], idx[:, 1:]], axis=-1).reshape(-1, 2)
     vertical = np.stack([idx[:-1], idx[1:]], axis=-1).reshape(-1, 2)
     return nodes.astype(np.float32), np.vstack([horizontal, vertical])
+
+
+def _sf_roads(directory: Path, bounds: np.ndarray, extent: np.ndarray):
+    """DataSF road directions are already encoded in the sparse edge list."""
+    path = directory / "streets.npz"
+    if not path.exists():
+        # A custom trajectory root can reuse the published city graph.
+        path = _DATA / _CITIES["sf"][0] / "streets.npz"
+    with np.load(path, allow_pickle=False) as data:
+        if not np.array_equal(data["bounds"], bounds) or not np.array_equal(data["extent"], extent):
+            raise ValueError(f"SF road graph uses a different coordinate frame: {path}")
+        return data["nodes"], data["edges"]
 
 
 def _neighbors(nodes: np.ndarray, edges: np.ndarray) -> np.ndarray:
@@ -175,23 +173,33 @@ def load_scene(
     *,
     root: str | Path | None = None,
     road_map: int = 0,
+    legacy_grid: bool = False,
 ) -> Scene:
     """Prepare a scene without network access or a GPU.
 
     root is a replacement datasets directory with the same city subfolders.
     fixed freezes the CSV at its first frame. static loads legacy normalized
     POIs. arrival additionally uses SF's binary schedule. A positive limit
-    keeps the first N targets in id order, as in cut_points.
+    keeps the first N targets in id order, as in cut_points. Set legacy_grid
+    only for experiments using the original synthetic SF street grid.
     """
     city = city.lower()
     if city == "sanfrancisco":
         city = "sf"
-    if city not in _CITIES or mode not in ("mobile", "fixed", "random", "static", "arrival"):
+    if city not in _CITIES or mode not in (
+        "mobile",
+        "fixed",
+        "random",
+        "static",
+        "arrival",
+    ):
         raise ValueError(f"Unknown city or mode: {city}/{mode}")
     if horizon < 1 or (limit is not None and limit < -1):
         raise ValueError("horizon must be positive and limit must be at least -1")
     if road_map not in (0, 1, 2, 3) or (city == "sf" and road_map):
         raise ValueError("road_map 1, 2 and 3 are only available for KAIST")
+    if legacy_grid and city != "sf":
+        raise ValueError("legacy_grid is only available for SF")
     folder, bounds, extent = _CITIES[city]
     directory = (_DATA if root is None else Path(root)) / folder
     bounds = np.array(bounds)
@@ -202,7 +210,7 @@ def load_scene(
         positions, weights = _static(directory, city)
         xy = positions[None] * extent
     else:
-        xy = _traces(directory / "ground_trajs.csv")
+        xy = read_tracks(directory / "ground_trajs.csv").xy
         weights = np.ones(xy.shape[1])
         if mode == "random":
             xy = np.random.default_rng(seed).random((1, len(weights), 2)) * extent
@@ -230,13 +238,14 @@ def load_scene(
         arrivals = schedule[:n, :horizon].T.astype(bool)
     else:
         arrivals = np.ones((horizon, n), dtype=bool)
-    if city == "kaist":
-        nodes, segments = _roads(directory, bounds, extent, road_map)
-        zones = np.empty((0, 4), dtype=np.float32)
+    if city == "sf" and not legacy_grid:
+        nodes, edges = _sf_roads(directory, bounds, extent)
     else:
-        nodes, segments = _grid(extent)
-        zones = (_SF_ZONES * np.tile(extent, 2)).astype(np.float32)
-    edges = np.unique(np.vstack((segments, segments[:, ::-1])), axis=0)
+        nodes, segments = _grid(extent) if legacy_grid else _roads(directory, bounds, extent, road_map)
+        edges = np.unique(np.vstack((segments, segments[:, ::-1])), axis=0)
+    zones = (
+        (_SF_ZONES * np.tile(extent, 2)).astype(np.float32) if city == "sf" else np.empty((0, 4), np.float32)
+    )
     return Scene(
         xy.astype(np.float32),
         extent,
