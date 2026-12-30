@@ -1,16 +1,16 @@
 # GCRL · 预测人群移动并规划无人机采集
 
-[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+[完整录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json) · [原始图解](showcase/preview.svg)
 
 在 NCSU 地图上核对实测人群、预测位置和两架飞机的覆盖范围。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
 
 双图网络分别估计人群下一步位置和后续行动价值。两架飞机每 15 秒从 81 个联合动作中选择一个，覆盖到的用户才会刷新信息年龄。
 
-[![GCRL · 预测人群移动并规划无人机采集的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
+[![NCSU 的移动用户、预测位置和两架飞机的覆盖范围](showcase/replay.gif)](showcase/replay.mp4)
 
 [下载离线回放](showcase/replay.html) · [逐步数据](showcase/trace.json) · [训练和评测全流程](docs/reproduce.md)
 
-图为 [NCSU 第 0 个测试起点](experiments/gcrl/gated/ncsu/episodes.csv)的第 18 步。圈出预测位置，实心点标出实际位置。回放只用留出的 24 个时隙。本局时均年龄 **5.32 步**，单步贪心 **10.48 步**。
+回放从 [NCSU 第 0 个测试起点](experiments/gcrl/gated/ncsu/episodes.csv)开始。[第 18 步](showcase/preview.svg)展示预测与实测的差异。圈出预测位置，实心点标出实际位置。回放只用留出的 24 个时隙。本局时均年龄 **5.32 步**，单步贪心 **10.48 步**。
 
 ## 在地图上核对预测和采集
 
@@ -57,13 +57,15 @@ NCSU、KAIST、Purdue 三城共新增 663,552 个训练时隙。NCSU 留出片�
 
 ## 从模型推理到视频
 
-[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页、MP4 和 GIF 的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
 
-先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，在 `runs/movie/` 生成 MP4 和循环 GIF。动图从录屏中等间隔抽取至多 80 帧，完整时序见交互回放。
 
 ```bash
 ./replay-task runs/replay-check
 ./mcs-docker -m mcs.recording jax-gcrl-min-aoi --regenerated runs/replay-check
 scripts/record.sh build
 scripts/record.sh runs/replay-check runs/movie
+# 只用仓库内的 MP4 重新生成 README 动图
+scripts/record.sh preview showcase runs/preview
 ```
