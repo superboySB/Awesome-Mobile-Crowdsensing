@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>室内定位指纹巡检 · MADRL-PosVCS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1272px;padding:10px 18px;background:#eff4f6;color:#112e42;font:15px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,footer,#status,.tools,.legend,#fleet>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,#status,.tools,.legend,footer{justify-content:space-between}
+header{margin-bottom:8px}
+h1{font-size:26px;margin:0}
+header b,footer a{color:#05675f}
+button,select{font:inherit;border:1px solid #abc0ca;border-radius:7px;background:white;color:#112e42;padding:5px 11px;cursor:pointer}
+button:hover,select:hover{border-color:#05675f}
+button#play{background:#05675f;color:white;min-width:75px}
+input{accent-color:#05675f;cursor:pointer}
+input[type=range]{flex:1;min-width:130px}
+output{font-weight:700;min-width:103px}
+#status{background:#133346;color:#e5f4f7;margin:10px 0;border-radius:9px;padding:9px 16px;gap:10px}
+#status strong{color:#90efda;font-size:21px;margin-left:7px}
+#status b{font-size:18px}
+main,#fleet{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+svg.map{width:100%;touch-action:none;cursor:grab;border:1px solid #d4e0e5;border-radius:10px;background:white}
+svg.map:active{cursor:grabbing}
+.info,.scale-label,.scale,.trails{pointer-events:none}
+.scale-label,.scale{paint-order:stroke;filter:drop-shadow(0 0 3px #fff)}
+#fleet{grid-template-columns:repeat(5,minmax(0,1fr));margin:9px 0}
+#fleet>div{gap:7px;background:white;border-radius:7px;padding:6px 10px;border-bottom:2px solid var(--car)}
+#fleet b{color:var(--car)}
+#fleet strong{margin-left:auto}
+.legend{color:#395b6c;margin:9px 0;gap:8px;font-size:14px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+.tools{border-top:1px solid #bfd0d9;padding-top:8px;gap:9px}
+.tools>label{white-space:nowrap}
+.tools small{color:#4b6b7b}
+footer{justify-content:start;gap:15px;color:#4b6b7b;font-size:12px;margin-top:8px}
+summary{cursor:pointer}
+details{max-width:510px}
+@media(max-width:860px){body{padding:10px}main{grid-template-columns:1fr}#fleet{grid-template-columns:repeat(2,1fr)}#status strong{font-size:16px}.tools,.legend{justify-content:start}}
+</style>
+<header><h1>室内定位指纹巡检</h1><b>MADRL-PosVCS　·　Site 2 商场　·　五车协作　·　测试局 0</b></header>
+<nav>
+  <select id="policy" aria-label="巡检策略"></select>
+  <button id="play">播放</button><button id="prev" title="上一步">−1</button>
+  <input id="tick" type="range" min="0" max="250" value="51" aria-label="巡检步数">
+  <button id="next" title="下一步">+1</button><output id="readout"></output>
+  <select id="speed" aria-label="播放速度">
+    <option value="2">2 帧/秒</option><option value="6" selected>6 帧/秒</option><option value="12">12 帧/秒</option>
+  </select>
+</nav>
+<div id="status" aria-live="polite"></div>
+<main>__PANELS__</main>
+<div id="fleet"></div>
+<div class="legend">
+  <span><i style="background:#d92d24"></i>有剩余</span><span><i style="background:#05675f"></i>已采完</span>
+  <span style="color:#914216"><b>E1–E6</b> 同号电梯换层</span><span style="color:#734198">┅┅ 手工跨接</span>
+  <span>车号与轨迹同色，+ 数值为当步采集量</span>
+  <span>第 125 步结算，随后刷新需求</span>
+</div>
+<div class="tools">
+  <button id="out" title="缩小">−</button><button id="reset">复位楼层图</button><button id="in" title="放大">+</button>
+  <label><input type="checkbox" data-layer="plate" checked>楼层轮廓</label>
+  <label><input type="checkbox" data-layer="mesh" checked>动作图</label>
+  <label><input type="checkbox" data-layer="connectors" checked>电梯与跨接</label>
+  <label><input type="checkbox" data-layer="sites" checked>采集点</label>
+  <label><input type="checkbox" data-layer="events" checked>当步采集</label>
+  <label><input id="trace" type="checkbox" data-layer="trails" checked>轨迹</label>
+  <select id="span" aria-label="轨迹时长"><option value="48">近 48 步</option><option value="period">当前周期</option><option value="all">全部</option></select>
+  <small>滚轮缩放 · 拖动平移</small>
+</div>
+<footer>
+  <button id="save">导出轨迹 JSON</button>
+  <button id="ride">下一次乘梯</button>
+  <button id="boundary">首期结算</button>
+  <span id="source"></span>
+  <a href="https://github.com/BIT-MCS/MADRL-PosVCS/tree/fea053a5547d99daa9673b7c22e0a7c8c79e6d9f/prepare_data/output/mod_floorplan/site2">楼层数据 · BIT-MCS</a>
+  <details><summary>图层与指标说明</summary>
+  轮廓取自标注图的色块，仅供定位。浅色细线为同层合法动作，轨迹连接逐步决策终点。1 格对应原图 10 像素，实际长度未知。彩环标出当步采集点，与车辆出发节点相连。相同节点的车辆合并显示数量。采完点数指当期指纹余量为零的点。累计采集率以两期总量为分母。乘梯与跨接次数按车次累计。</details>
+</footer>
+<script id="episode" type="application/json">__TRACE__</script>
+<script>
+"use strict";
+const $ = selector=>document.querySelector(selector);
+const data = JSON.parse($("#episode").textContent), colors = __COLORS__;
+const panels = [...document.querySelectorAll("svg.map")];
+const {frames, nodes, poi, P, T} = data;
+const sum = arr=>arr.reduce((a,b)=>a+b,0);
+const pct = (n,d)=>(n*100/d).toFixed(2)+"%";
+const number = n=>n.toLocaleString("en-US");
+const total = sum(data.demand.flat());
+const methods = {
+  trained: data.comparison ? "新版 MAPPO" : "主模型",
+  reference: data.comparison ? "原版 MAPPO" : "对照模型",
+  "no-prior":"去先验模型", random:"随机策略", greedy:"局部贪心", patrol:"图巡航", argmax:"最大概率动作"
+};
+for(const name in methods){
+  if(frames[0][name]) $("#policy").add(new Option(methods[name]+" · "+name, name));
+}
+$("#source").textContent="种子 "+data.seed+"　·　"+nodes.length+" 个节点　·　"+poi.length+" 个指纹采集点";
+const view = {z:1, x:0, y:0};
+const ids = panels.map((_,z)=>poi.flatMap(([k],i)=>k===z?[i]:[]));
+const text = (x,y,size,word,fill="#112e42",anchor="start",weight=650)=>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-weight="${weight}">${word}</text>`;
+
+function state(t, method){
+  const period = +(t>P), initial = data.demand[period], left = [...initial];
+  const row = frames[t][method], gain = [0,0,0,0,0];
+  let gap = 0;
+  for(let i=1;i<=t;i++){
+    const sample=frames[i][method];
+    gap += sample.actions.filter(a=>a===27).length;
+    if(i<=P*period) continue;
+    for(const [agent,site,amount] of sample.take){
+      left[site] -= amount;
+      if(i===t) gain[agent] += amount;
+    }
+  }
+  return {period, initial, left, row, gain, gap};
+}
+
+function tracks(t,method,level,period){
+  const span=$("#span").value;
+  const start=span==="period"?period*P:span==="all"?0:Math.max(t-48,0);
+  let svg="";
+  colors.forEach((color,a)=>{
+    let path="", same=false;
+    for(let i=start;i<=t;i++){
+      const [z,y,x]=nodes[frames[i][method].node[a]];
+      if(z===level) path += (same?"L":"M")+x+","+y;
+      same=z===level;
+    }
+    if(path.includes("L")) svg+=`<path d="${path}" fill="none" stroke="${color}" stroke-width="${4/Math.sqrt(view.z)}" stroke-linejoin="round" stroke-linecap="round" opacity=".86"/>`;
+  });
+  return svg;
+}
+
+function pickups(t,method,level){
+  if(!t)return "";
+  const origin=frames[t-1][method].node;
+  return frames[t][method].take.map(([a,k,v])=>{
+    const [z,y,x]=poi[k];
+    if(z!==level)return "";
+    const [,sy,sx]=nodes[origin[a]];
+    return `<g fill="none" stroke="${colors[a]}" stroke-width="2.8">
+      <title>车 ${a+1} · 点 ${k} · 采集 ${v}</title>
+      <path d="M${sx} ${sy}L${x} ${y}"/><circle cx="${x}" cy="${y}" r="7"/>
+    </g>`;
+  }).join("");
+}
+
+function vehicles(row,level){
+  const groups = new Map();
+  row.node.forEach((n,a)=>{
+    if(nodes[n][0]===level) groups.set(n,[...(groups.get(n)||[]),a]);
+  });
+  let svg="";
+  for(const [n,agents] of groups){
+    const [,y,x]=nodes[n], color=agents.length>1?"#123347":colors[agents[0]];
+    const title=agents.map(a=>"车 "+(a+1)).join("、")+" · 节点 "+n+" · 行 "+y+" 列 "+x;
+    const tag=agents.length>1?"×"+agents.length:agents[0]+1;
+    svg+=`<g transform="translate(${x} ${y}) scale(${1/view.z})"><title>${title}</title>
+      <circle r="17" fill="${color}" stroke="white" stroke-width="3"/>
+      ${text(0,7,20,tag,"white","middle",800)}</g>`;
+  }
+  return svg;
+}
+
+function draw(){
+  const t=+$("#tick").value, method=$("#policy").value;
+  const {period,initial,left,row,gain,gap}=state(t,method);
+  const collected=pct(sum(initial)-sum(left),sum(initial));
+  $("#readout").value="第 "+t+" / "+T+" 步";
+  $("#status").innerHTML=`<b>第 ${period+1} 期　${t-period*P} / ${P} 步</b>
+    <span>当期采集率<strong>${collected}</strong></span>
+    <span>两期累计<strong>${pct(row.collected,total)}</strong>　${number(row.collected)} / ${number(total)}</span>
+    <span>累计乘梯<strong>${row.rides}</strong> 次</span><span>累计跨接<strong>${gap}</strong> 次</span>`;
+  $("#fleet").innerHTML=colors.map((color,a)=>{
+    const z=nodes[row.node[a]][0], action=row.actions[a];
+    const event=action===27?"跨接":action===25?"下行":action===26?"上行":action===12?"停留":"";
+    return `<div style="--car:${color}"><b>车 ${a+1}</b> F${z+3}　${event}<strong>+${gain[a]}</strong></div>`;
+  }).join("");
+  panels.forEach((panel,z)=>{
+    const sites=ids[z], agents=row.node.filter(n=>nodes[n][0]===z).length;
+    const supply=sum(sites.map(i=>initial[i])), remaining=sum(sites.map(i=>left[i]));
+    const done=sites.filter(i=>!left[i]).length;
+    panel.querySelector(".info").innerHTML=`<g stroke="white" paint-order="stroke" stroke-width="6" stroke-linejoin="round">
+      ${text(75,221,40,"F"+(z+3),"#112e42","start",800)}
+      ${text(148,218,22,agents+" 辆车","#4b6b7b")}
+      ${text(75,258,21,"采完 "+done+" / "+sites.length+" 点","#4b6b7b")}
+      ${text(822,216,34,pct(supply-remaining,supply),"#05675f","end",800)}
+      ${text(822,248,20,"剩余 "+number(remaining)+" 份","#4b6b7b","end")}
+      </g>`;
+    panel.querySelector(".sites").innerHTML=sites.map(i=>{
+      const [,y,x]=poi[i], r=left[i]?3.8+left[i]/72:3.1;
+      return `<circle cx="${x}" cy="${y}" r="${r}" fill="${left[i]?"#d92d24":"#05675f"}" stroke="white" stroke-width="1">
+        <title>点 ${i} · 行 ${y} 列 ${x} · 剩余 ${left[i]} / ${initial[i]}</title></circle>`;
+    }).join("");
+    panel.querySelector(".trails").innerHTML=tracks(t,method,z,period);
+    panel.querySelector(".events").innerHTML=pickups(t,method,z);
+    panel.querySelector(".cars").innerHTML=vehicles(row,z);
+  });
+}
+const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
+function apply(){
+  view.x=clamp(view.x,800*(1-view.z),0);
+  view.y=clamp(view.y,716*(1-view.z),0);
+  const cells=view.z>=5?2:view.z>=2?5:10;
+  panels.forEach(panel=>{
+    panel.querySelector(".geo").setAttribute("transform",`translate(${view.x+50*(1-view.z)} ${view.y+169*(1-view.z)}) scale(${view.z})`);
+    panel.querySelector(".scale").setAttribute("d",`M${754-5*cells*view.z} 839v9h${10*cells*view.z}v-9`);
+    panel.querySelector(".scale-label text").textContent=cells+" 格";
+  });
+}
+function zoom(factor,x=400,y=358){
+  const z=clamp(view.z*factor,1,6);
+  view.x=x-(x-view.x)*z/view.z;
+  view.y=y-(y-view.y)*z/view.z;
+  view.z=z;apply();draw();
+}
+for(const panel of panels){
+  const local=e=>{
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(panel.getScreenCTM().inverse());
+    return [p.x-50,p.y-169];
+  };
+  panel.addEventListener("wheel",e=>{
+    e.preventDefault();
+    zoom(e.deltaY<0?1.25:0.8,...local(e));
+  },{passive:false});
+  let start;
+  panel.onpointerdown=e=>{
+    panel.setPointerCapture(e.pointerId);
+    const [x,y]=local(e);
+    start=[x-view.x,y-view.y];
+  };
+  panel.onpointermove=e=>{
+    if(!start)return;
+    const [x,y]=local(e);
+    view.x=x-start[0];view.y=y-start[1];apply();
+  };
+  panel.onlostpointercapture=()=>{start=null};
+}
+$("#in").onclick=()=>zoom(1.4);
+$("#out").onclick=()=>zoom(1/1.4);
+$("#reset").onclick=()=>zoom(0);
+for(const layer of document.querySelectorAll("[data-layer]")){
+  layer.onchange=()=>document.querySelectorAll("."+layer.dataset.layer).forEach(el=>el.style.display=layer.checked?"":"none");
+}
+let timer;
+function stop(){
+  clearInterval(timer);timer=null;$("#play").textContent="播放";
+}
+function move(step){
+  $("#tick").value=clamp(+$("#tick").value+step,0,T);
+  draw();
+}
+function play(){
+  if(+$("#tick").value===T)move(-T);
+  $("#play").textContent="暂停";
+  timer=setInterval(()=>{
+    move(1);
+    if(+$("#tick").value===T)stop();
+  },1000/Number($("#speed").value));
+}
+$("#play").onclick=()=>timer?stop():play();
+$("#speed").onchange=()=>{if(timer){stop();play()}};
+$("#ride").onclick=()=>{
+  stop();
+  const t=+$("#tick").value, method=$("#policy").value;
+  for(let i=1;i<=T;i++){
+    const next=(t+i-1)%T+1;
+    if(frames[next][method].actions.some(a=>a===25||a===26)){move(next-t);return}
+  }
+};
+$("#boundary").onclick=()=>{stop();move(P-Number($("#tick").value))};
+$("#prev").onclick=()=>{stop();move(-1)};
+$("#next").onclick=()=>{stop();move(1)};
+$("#tick").oninput=()=>{stop();draw()};
+$("#policy").onchange=$("#span").onchange=draw;
+$("#save").onclick=()=>{
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([$("#episode").textContent+"\n"],{type:"application/json"}));
+  link.download="trace.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),500);
+};
+apply();draw();
+</script>
+</html>

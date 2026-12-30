@@ -102,6 +102,16 @@ def load():
         nodes.extend((z, int(x), int(y)) for x, y in pos)
         targets.extend((z, int(x), int(y)) for x, y in red)
         sizes.extend(amount)
+    return (
+        np.array(nodes, np.int32),
+        np.array(targets, np.int32),
+        np.array(sizes, np.float32),
+        *graph(nodes, targets),
+    )
+
+
+def graph(nodes, targets):
+    """Build exactly the same action table from verified pixels or a recorded node list."""
     ids = {node: i for i, node in enumerate(nodes)}
     poi = {node: i for i, node in enumerate(targets)}
     pad = len(targets)
@@ -134,15 +144,7 @@ def load():
                 i = ids[(z, *u)]
                 jump[i, 27] = ids[(z, *v)]
                 served[i, 27, 0] = poi.get(nodes[i], pad)
-    return (
-        np.array(nodes, np.int32),
-        np.array(targets, np.int32),
-        np.array(sizes, np.float32),
-        jump,
-        served,
-        lift,
-        ids[(0, 580, 600)],
-    )
+    return jump, served, lift, ids[(0, 580, 600)]
 
 
 def distances(jump, served, n):
