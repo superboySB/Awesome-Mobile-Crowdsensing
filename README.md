@@ -2,6 +2,8 @@
 
 [播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
 
+场景使用 1 千米见方的局部坐标，基站和障碍沿用原始布局。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
+
 无人机每步只有 60 秒。飞行、从传感器采集、向中央基站上传都占用这段时间。只有送达基站的数据才算交付。拖动回放，可以查看两架机逐步花了多少时间、向哪些点收包，以及基站累计收到了多少数据。
 
 [![eFresh · 双机采集与基站回传的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
