@@ -3,11 +3,12 @@
 import jax
 import numpy as np
 
-from mcs.player import box, dot, draw, label, plot, project, route
+from mcs.player import aircraft, box, dot, draw, label, plot, project, route, viewport
 from mcs.train import load
 
 from .env import A, E, T, World
 from .model import init
+from .plots import LIMITS
 from .report import SEED, simulate
 
 BRANCH = "jax-human-drone-sc"
@@ -22,6 +23,30 @@ def as_list(x):
     return np.asarray(x, dtype=float).round(5).tolist()
 
 
+# Geographic limits and metric field length from upstream KAIST/conf.py.
+GEO = {
+    "bounds": LIMITS["KAIST"],
+    "metres": [1398.7771125501713, 1321.4651750377916],
+    "axis": ["east", "north"],
+    "density_cell_m": 25,
+}
+
+
+def occupancy(points):
+    """Publish only anonymous aggregate counts inside the field, with no trajectories."""
+    size = np.asarray(GEO["metres"])
+    width = GEO["density_cell_m"]
+    inside = points[((points >= 0) & (points < size)).all(-1)]
+    cells, count = np.unique((inside // width).astype(int), axis=0, return_counts=True)
+    # Place each cell at its centre, including shorter cells on the edge.
+    lower = cells * width
+    centre = (lower + np.minimum(lower + width, size)) / 2
+    return [
+        [round(float(x), 4), round(float(y), 4), int(n)]
+        for (x, y), n in zip(centre, count, strict=True)
+    ]
+
+
 def record():
     w = World("KAIST")
     with np.load(CHECKPOINT, allow_pickle=False) as z:
@@ -29,11 +54,15 @@ def record():
     p = load(CHECKPOINT, init(0))
     key = jax.random.fold_in(jax.random.key(SEED), 0)
     start = w.reset(jax.random.split(key)[0])
-    stats, tape = jax.device_get(simulate(w, "trained", scale, True)(p, key[None], 0.0, True))
+    stats, tape = jax.device_get(
+        simulate(w, "trained", scale, True)(p, key[None], 0.0, True)
+    )
     xy, energy, remaining, human, take, _hits, charge, rejected, steered = tape
+    people = np.asarray(w.people)
     frames = [
         {
             "step": 0,
+            "occupancy": occupancy(people[0]),
             "xy": as_list(start.xy),
             "battery": as_list(start.energy),
             "human": 0.0,
@@ -50,13 +79,19 @@ def record():
         frames.append(
             {
                 "step": i + 1,
+                "occupancy": occupancy(people[i]),
                 "xy": as_list(xy[i]),
                 "battery": as_list(energy[i]),
                 "human": float(human[i].sum()),
                 "air": float((start.initial - remaining[i] - human[i]).sum()),
                 "charge": as_list(charge[i]),
-                "uploads": [[int(a), int(b), float(take[i, a, b])] for a, b in np.argwhere(take[i] > 0)],
-                "human_sites": [[int(b), float(delta[b])] for b in np.flatnonzero(delta > 0)],
+                "uploads": [
+                    [int(a), int(b), float(take[i, a, b])]
+                    for a, b in np.argwhere(take[i] > 0)
+                ],
+                "human_sites": [
+                    [int(b), float(delta[b])] for b in np.flatnonzero(delta > 0)
+                ],
                 "rejected": int(rejected[i]),
                 "steered": int(steered[i]),
             }
@@ -64,6 +99,7 @@ def record():
     # Retain PoI totals and cooperative transfers, never publish pedestrian tracks.
     return {
         "city": w.name,
+        "geo": GEO,
         "trial": 0,
         "frames": frames,
         "metrics": {k: float(v[0]) for k, v in stats.items()},
@@ -77,6 +113,9 @@ def record():
 
 
 def audit(data):
+    if data["city"] != "KAIST" or data["geo"] != GEO:
+        raise ValueError("Unexpected KAIST map registration")
+    np.testing.assert_allclose(data["extent"], GEO["metres"], atol=0.0001)
     total = sum(data["demand"])
     human = air = 0
     for f in data["frames"]:
@@ -93,51 +132,83 @@ def audit(data):
     )
 
 
+def bounds(data):
+    return viewport(data, 516, 30, 617)
+
+
 def coords(data):
-    return project(data["extent"], 563, 49, 548, 545)
+    return project(data, bounds(data))
 
 
 def render(data):
     xy = coords(data)
     frames = data["frames"]
-    base = label(38, 48, "KAIST    /    HUMAN + DRONE", MINT, 16, 700)
-    base += label(38, 98, "Shared collections", INK, 42, 800)
-    base += label(38, 133, "FD-MAPPO    ·    Cubic Map    ·    local steering", SKY, 17)
-    base += box(38, 154, 464, 116, "#203952", 10)
-    base += label(58, 188, "COLLECTED", SKY, 14, 700) + label(275, 188, "ELAPSED", SKY, 14, 700)
-    frames = data["frames"]
-    for name, x, color in [("human", 38, MINT), ("air", 269, FLEET[0])]:
-        base += label(x, 308, "People" if name == "human" else "Aircraft", color, 19, 700)
-        base += plot([f[name] for f in frames], (x, 329, 206, 55), max(1, frames[-1][name]), color)
-    base += label(38, 428, "Battery", INK, 19, 700) + label(462, 428, "Recharged", SKY, 16, 500, "end")
-    base += label(38, 618, "Local edits", SKY) + label(240, 618, "Final vetoes", SKY)
-    base += box(542, 24, 590, 582, "#182e44", 16)
-    base += '<clipPath id="campus"><rect x="542" y="24" width="590" height="582" rx="16"/></clipPath><g clip-path="url(#campus)">'
-    for p in data["walls"]:
-        base += route(
-            [xy(pt) for pt in p + [p[0]]], "#49637c", 1.1, 'style="fill:#304962" class="buildings"'
+    base = label(28, 47, "韩国 · 大田    /    KAIST", MINT, 16, 700)
+    base += label(28, 94, "人机协同采集", INK, 35, 800)
+    base += label(28, 124, "FD-MAPPO    ·    Cubic Map    /    航前避障", SKY, 16, 600)
+    base += box(27, 145, 460, 108, "#203952", 12)
+    base += label(48, 178, "累计采集率", SKY, 16, 650) + label(
+        284, 178, "已用时间", SKY, 16, 650
+    )
+    for name, x, color in [("human", 28, MINT), ("air", 266, FLEET[0])]:
+        base += label(
+            x, 295, "行人贡献" if name == "human" else "机群贡献", color, 17, 750
         )
-    base += "</g>"
-    base += "".join(dot(xy(p), 3.2, "#b2bfd0") for p in data["points"])
+        base += plot(
+            [f[name] for f in frames],
+            (x, 313, 216, 52),
+            max(1, frames[-1][name]),
+            color,
+        )
+        base += box(x, 369, 216, 1, "#3e5064")
+    base += label(28, 409, "各机电量", INK, 18, 700) + label(
+        482, 409, "累计补能", SKY, 15, 600, "end"
+    )
+    base += box(27, 582, 460, 43, "#203952", 8)
+    base += label(43, 610, "局部调整", SKY) + label(268, 610, "最终否决", SKY)
+    fixed = ""
+    for p in data["walls"]:
+        fixed += route(
+            [xy(pt) for pt in p + [p[0]]],
+            "#5c5d7a",
+            0.95,
+            'class="buildings" style="fill:#526381;fill-opacity:.27"',
+        )
+    fixed += "".join(
+        dot(xy(p), 2.65, "#42536b", 'class="points" stroke="white" stroke-width=".8"')
+        for p in data["points"]
+    )
     for p in data["stations"]:
         x, y = xy(p)
-        base += box(x - 7, y - 7, 14, 14, MINT, 2) + label(
-            int(x), int(y) + 5, "+", NIGHT, 15, 800, "middle"
-        )
-    base += (
-        label(561, 632, "+  Charging", MINT, 16, 700)
-        + label(720, 632, "●  Collection site", SKY, 16, 600)
-        + label(918, 632, "◯  People active", MINT, 16, 700)
-    )
+        fixed += f'<g class="stations"><title>充电站</title>{box(x - 8, y - 8, 16, 16, "#004738", 3)}'
+        fixed += label(x, y + 5, "+", MINT, 16, 800, "middle") + "</g>"
+    for x, name, c in [
+        (516, "＋ 充电站", MINT),
+        (624, "● 采集点", SKY),
+        (738, "● 人流密度", "#8dcaf9"),
+        (864, "◯ 行人采集", MINT),
+        (991, "━ 机群采集", FLEET[0]),
+    ]:
+        base += label(x, 636, name, c, 15, 650)
     return draw(
         data,
         base,
         moment,
-        38,
+        34,
         NIGHT,
         INK,
         MINT,
-        {"buildings": "建筑", "routes": "飞行线路", "people": "人类采集点", "uploads": "无人机采集"},
+        {
+            "buildings": "避障区",
+            "points": "采集点",
+            "stations": "充电站",
+            "density": "人流",
+            "people": "行人采集",
+            "routes": "航迹",
+            "uploads": "机群采集",
+        },
+        bounds(data),
+        fixed,
     )
 
 
@@ -146,24 +217,56 @@ def moment(data, i):
     frames = data["frames"]
     f = frames[i]
     total = sum(data["demand"])
-    layer = label(55, 244, "%.1f%%" % (100 * (f["human"] + f["air"]) / total), INK, 45, 800)
-    minutes, seconds = divmod(i * 30, 60)
-    layer += label(272, 244, f"{minutes:02d}:{seconds:02d}", INK, 45, 800)
-    for name, x, c in [("human", 38, MINT), ("air", 269, FLEET[0])]:
-        layer += label(x + 206, 308, "%.1f%%" % (100 * f[name] / total), c, 18, 600, "end")
-        layer += box(x + 206 * i / T, 326, 1.5, 60, SKY)
-    for k, c in enumerate(FLEET):
-        y = 456 + k * 24
-        layer += label(38, y, "U" + str(k + 1), c, 16, 700) + box(82, y - 12, 234, 11, "#263d55", 3)
-        layer += box(82, y - 12, 234 * f["battery"][k] / E, 11, c, 3)
-        layer += label(462, y, "+{:.2f}".format(f["charge"][k]), c, 16, 700, "end")
-        layer += route([xy(g["xy"][k]) for g in frames[max(0, i - 23) : i + 1]], c, 2.1, 'class="routes"')
-        layer += dot(xy(f["xy"][k]), 6, c, 'stroke="#122132" stroke-width="1.5"')
-    for n, v in f["human_sites"]:
-        layer += dot(xy(data["points"][n]), 6, "none", f'class="people" stroke="{MINT}" stroke-width="2"')
-    for a, n, v in f["uploads"]:
-        layer += route([xy(f["xy"][a]), xy(data["points"][n])], FLEET[a], 2, 'class="uploads"')
-    layer += label(145, 619, f["steered"], MINT, 22, 700) + label(
-        361, 619, f["rejected"], FLEET[0], 22, 700
+    panel = label(
+        48, 228, "%.1f%%" % (100 * (f["human"] + f["air"]) / total), INK, 42, 800
     )
-    return layer
+    minutes, seconds = divmod(i * 30, 60)
+    panel += label(281, 228, f"{minutes:02d}:{seconds:02d}", INK, 42, 800)
+    for name, x, c in [("human", 28, MINT), ("air", 266, FLEET[0])]:
+        panel += label(
+            x + 216, 295, "%.1f%%" % (100 * f[name] / total), c, 18, 650, "end"
+        )
+        panel += box(x + 216 * i / T, 310, 1.5, 59, SKY)
+    marks = '<g class="density">'
+    for x, y, count in f["occupancy"]:
+        marks += f"<g><title>该网格内有 {count} 人</title>"
+        marks += (
+            dot(
+                xy((x, y)),
+                round(min(9, 2.6 + count**0.5), 2),
+                "#147cc5",
+                'fill-opacity=".64" stroke="#fff" stroke-width=".7"',
+            )
+            + "</g>"
+        )
+    marks += "</g>"
+    for k, c in enumerate(FLEET):
+        y = 438 + k * 25
+        panel += label(28, y, f"U{k + 1}", c, 16, 700) + box(
+            70, y - 12, 235, 11, "#293f59", 3
+        )
+        panel += box(70, y - 12, 235 * f["battery"][k] / E, 11, c, 3)
+        panel += label(373, y, f"{f['battery'][k] / E:.1%}", c, 15, 600, "end")
+        panel += label(480, y, "+{:.2f}".format(f["charge"][k]), c, 16, 650, "end")
+        tail = [xy(g["xy"][k]) for g in frames[max(0, i - 23) : i + 1]]
+        marks += route(tail, "#1a3142", 4.1, 'class="routes" opacity=".83"')
+        marks += route(tail, c, 2.4, 'class="routes"')
+    for n, v in f["human_sites"]:
+        marks += f'<g class="people"><title>行人采集 {v:.3f}</title>'
+        marks += (
+            dot(xy(data["points"][n]), 6, "none", 'stroke="#006447" stroke-width="2.5"')
+            + "</g>"
+        )
+    for a, n, v in f["uploads"]:
+        target = xy(data["points"][n])
+        marks += f'<g class="uploads"><title>无人机 {a + 1} 采集 {v:.3f}</title>'
+        segment = [xy(f["xy"][a]), target]
+        marks += route(segment, NIGHT, 5) + route(segment, FLEET[a], 3)
+        marks += (
+            dot(target, 5, FLEET[a], 'stroke="#182b3f" stroke-width="1.4"') + "</g>"
+        )
+    for k, c in enumerate(FLEET):
+        marks += aircraft(xy(f["xy"][k]), c, k + 1)
+    panel += label(149, 612, f"{f['steered']}", MINT, 22, 700)
+    panel += label(378, 612, f"{f['rejected']}", FLEET[0], 22, 700)
+    return marks, panel
