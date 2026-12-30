@@ -33,12 +33,15 @@ class Train:
     lr: float = .00025
     imitation: float = 2.
     every: int = 10
+    reserve: int = 0  # 0 fixed, 1 route-dependent, 2 route-dependent with direct approaches
 
     def __post_init__(self):
         if min(self.rounds, self.worlds, self.sequence, self.epochs, self.minibatches, self.lr, self.every) <= 0:
             raise ValueError("Positive training parameters required")
         if HORIZON % self.sequence or self.worlds * HORIZON % (self.sequence * self.minibatches):
             raise ValueError("Minibatches must contain complete sequences")
+        if self.reserve not in (0, 1, 2):
+            raise ValueError("Unknown route setting")
         if self.imitation < 0:
             raise ValueError("Nonnegative imitation weight required")
 
@@ -53,7 +56,7 @@ class Sample(NamedTuple):
     reward: j.ndarray
 
 
-def rollout(net, points, key, recurrent=True, method="jppo", train=False, tape=False):
+def rollout(net, points, key, recurrent=True, method="jppo", train=False, tape=False, reserve=False, explain=False):
     batch = len(points)
     keys = jax.random.split(key, HORIZON)
 
@@ -65,10 +68,10 @@ def rollout(net, points, key, recurrent=True, method="jppo", train=False, tape=F
             mode = decode(jax.random.randint(ka, (batch,), 0, 4))
             delta = jax.random.uniform(km, (batch, 2, 2), minval=-1., maxval=1.)
         else:
-            vector, axes = jax.vmap(observe)(state, points)
+            vector, axes = jax.vmap(lambda s, p: observe(s, p, reserve))(state, points)
             if method == "jppo":
                 image = jax.vmap(raster)(state, points)
-                nxt, y = predict(net, memory, vector, image, recurrent)
+                nxt, y, *weights = predict(net, memory, vector, image, recurrent, explain)
                 if train:
                     category = jax.random.categorical(ka, y.logits)
                     command = y.mean + y.std * jax.random.normal(km, y.mean.shape)
@@ -85,10 +88,19 @@ def rollout(net, points, key, recurrent=True, method="jppo", train=False, tape=F
             mode, delta = jax.vmap(movement)(state, axes, category, command)
         new, reward = jax.vmap(step)(state, points, mode, delta)
         data = new if tape else None
+        if explain:
+            data = new, weights[0], category
         if train:
             # Clamp station rewards, which diverge as travel tends to zero.
             acquired = ((state.remaining - new.remaining) * points[..., 2]).sum(-1) / 5.
-            reward = j.clip(reward / 10., -1., 1.) + acquired
+            if reserve:
+                # Bounded replenishment reward, paid only for actual stock.
+                # This removes the zero-displacement singularity during PPO.
+                distance = (new.distance - state.distance).sum(-1)
+                refill = (new.charged - state.charged).sum(-1)
+                reward = acquired + .025 * refill - .1 * distance - (new.energy < 2.).mean(-1)
+            else:
+                reward = j.clip(reward / 10., -1., 1.) + acquired
             logp, _ = likelihood(y, category, command)
             data = memory, Sample(vector, image, category, command, logp, y.value, reward)
         return (new, nxt), data
@@ -132,7 +144,7 @@ def build(cfg):
     @jax.jit
     def update(state, points, key):
         ka, kb = jax.random.split(key)
-        _, (memory, trace) = rollout(state[0], points, ka, cfg.recurrent, train=True)
+        _, (memory, trace) = rollout(state[0], points, ka, cfg.recurrent, train=True, reserve=cfg.reserve)
         advantage = gae(trace.reward, trace.value, gamma=.99, lam=.95)
         returns = advantage + trace.value
         norm = (advantage - advantage.mean()) / (advantage.std() + 1e-6)

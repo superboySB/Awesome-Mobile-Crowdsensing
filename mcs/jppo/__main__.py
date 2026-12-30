@@ -28,7 +28,7 @@ def train(cfg, path):
 
     @jax.jit
     def validate(net, points):
-        scores, _ = rollout(net, points, jax.random.key(cfg.seed), cfg.recurrent)
+        scores, _ = rollout(net, points, jax.random.key(cfg.seed), cfg.recurrent, reserve=cfg.reserve)
         return jax.tree.map(j.mean, scores)
 
     start = perf_counter()
@@ -73,9 +73,13 @@ def main():
     parser.add_argument("--variant", choices=("full", "reset"), default="full")
     parser.add_argument("--rounds", type=int, default=2500)
     parser.add_argument("--imitation", type=float, default=2.)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--reserve", action="store_true", help="Use route-aware charging reserves")
+    group.add_argument("--approach", action="store_true", help="Use reserves and fly to a safe sensing radius")
     args = parser.parse_args()
     if args.command == "train":
-        cfg = Train(rounds=args.rounds, imitation=args.imitation, recurrent=args.variant == "full")
+        cfg = Train(rounds=args.rounds, imitation=args.imitation, recurrent=args.variant == "full",
+                    reserve=2 if args.approach else int(args.reserve))
         train(cfg, args.run / args.variant)
     else:
         from .report import evaluate

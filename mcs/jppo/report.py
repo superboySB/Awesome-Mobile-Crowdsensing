@@ -63,7 +63,8 @@ def evaluate(run, out):
         actor = models.get(label, initial)
         n = 64 if label == "random" else 1
         scenarios = j.asarray(np.concatenate((np.repeat(points[None], n, axis=0), held_out)))
-        stats, history = rollout(actor, scenarios, jax.random.key(8549), label != "reset", method, tape=True)
+        stats, history = rollout(actor, scenarios, jax.random.key(8549), label != "reset", method,
+                                 tape=True, reserve=cfg.get("reserve", False))
         scores = {k: np.asarray(v, float) for k, v in stats.items()}
         paired[label] = {k: v[n:] for k, v in scores.items()}
         for split, section in (("reference", slice(n)), ("resampled", slice(n, None))):

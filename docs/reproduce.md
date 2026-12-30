@@ -1,5 +1,7 @@
 # jPPO + ConvNTM · 双机联合采集与补能
 
+> 这里保留首轮实验、原始任务与上游差异。当前长训权重、配对复测与逐步回放见[本分支首页](../README.md)。
+
 依据 [BIT-MCS/jPPO-ConvNTM](https://github.com/BIT-MCS/jPPO-ConvNTM/tree/4e0b932253c2cda20fb1753eda73e44476d6ca31) 的公开代码重写。论文讨论多个充电站，公开的 [main.py](https://github.com/BIT-MCS/jPPO-ConvNTM/blob/4e0b932253c2cda20fb1753eda73e44476d6ca31/code/uav2_charge1/exper_ppo_convmap/main.py) 实际启动两个 UAV、一个站和 256 个地面点。这里选择该任务。联合策略在同一次推理中给出两机的采集或充电模式和四个连续运动分量。
 
 ![双机路径、验证曲线与新地图对比](../experiments/jppo/eval/overview.svg)

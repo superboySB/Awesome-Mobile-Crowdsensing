@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>jPPO + ConvNTM • flight record</title>
+<style>
+:root{--a:#364abb;--b:#be4c16;--bg:#eef2fd;--ink:#142936;--muted:#576b78;--line:#d6e1e6}
+*{box-sizing:border-box}body{margin:auto;max-width:1170px;color:var(--ink);background:var(--bg);font:15px/1.35 system-ui,sans-serif;padding:21px 22px;font-variant-numeric:tabular-nums}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{margin-bottom:17px}h1{font-size:31px;font-weight:720;letter-spacing:-.9px;margin:1px 0}h2{font-size:18px;font-weight:680;margin:0 0 10px}
+.caption,small{color:var(--muted);font-size:13px}.brand{color:var(--a);letter-spacing:2px;font-weight:750;font-size:12px}
+code{font:12px ui-monospace,monospace;overflow-wrap:anywhere}button,select{font:inherit;padding:8px 13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;cursor:pointer}
+button.active{color:white;background:var(--a);border-color:var(--a);min-width:82px}
+nav{margin:12px 0;background:#fff;padding:12px 16px;border-radius:12px;border:1px solid var(--line);gap:10px}
+input[type=range]{accent-color:var(--a);flex:1;min-width:40px;cursor:pointer}output{font-size:16px;font-weight:640;min-width:92px;text-align:center}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section,article{border-radius:13px;border:1px solid var(--line);background:white;padding:17px;min-width:0}
+main>section{display:grid;grid-template-rows:repeat(3,min-content) auto;gap:12px;background:transparent;padding:0;border:0}
+canvas{display:block;width:100%;border-radius:6px}#map{aspect-ratio:1;background:#f6f9fa}
+#legend{margin-bottom:10px}#legend .caption:first-child{color:var(--a);font-weight:740}#legend .caption:last-child{color:var(--b);font-weight:740}
+main>article{display:flex;flex-direction:column;justify-content:center;padding:15px}
+.summary{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px}strong{display:block;font-size:24px;letter-spacing:-.55px}p{margin:5px 0;color:var(--muted);font-size:14px}
+#detail{min-height:147px}#detail b{color:var(--a)}.telemetry{font-weight:660;font-size:14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;color:var(--a)}.stats div+div{color:var(--b)}
+meter{width:100%;height:11px;display:block}meter::-webkit-meter-optimum-value{background:currentColor}
+footer{margin:12px 2px 0;font-size:12px;color:var(--muted)}.bars{display:flex;gap:5px;margin-top:6px}.bar{flex:1;background:var(--bg);padding:6px;border-radius:4px}
+#small{margin-top:10px;max-height:127px}#focus{font-weight:670;color:var(--a)}#note{margin-top:7px}
+@media(max-width:850px){body{padding:10px}main{grid-template-columns:1fr}header div+div{display:none}h1{font-size:23px}nav{gap:5px;flex-wrap:wrap;position:sticky;top:0;z-index:1}button,select{padding:6px 9px}strong{font-size:19px}footer{display:block}output{min-width:62px;font-size:13px}}
+header{padding:16px 20px;border-radius:12px;background:#364abb;color:white}header .brand,header .caption{color:#e2eef6}
+</style>
+<header><div><span class="brand">jPPO + ConvNTM &nbsp; / &nbsp; FIELD LOG</span><h1>Charge or sense together</h1><div class="caption">Joint PPO · Modal decisions and attention over four spatial memory slots</div></div><div><span class="caption" id="model"></span><br><code id="seed"></code></div></header>
+<nav aria-label="Replay control">
+<button class="active" id="play">Play</button><button id="back" title="Previous frame">−1</button><button id="next" title="Next frame">+1</button>
+<input type="range" id="step" min="0" max="500" value="143" aria-label="Decision step"><output id="cursor"></output>
+<select id="rate" aria-label="Playback rate"><option value="120">0.5×</option><option value="60" selected>1×</option><option value="24">2.5×</option><option value="12">5×</option></select>
+</nav>
+<main>
+<article><div class="row" id="legend"><span class="caption">● UAV 1</span><span class="caption" id="location"></span><span class="caption">● UAV 2</span></div><canvas id="map" width="1120" height="1120"></canvas><p class="caption" id="note">The amber area is a shared charging station. Each task decision affects both movement and whether nearby data are collected.</p></article>
+<section>
+<article class="summary"><div><small>Collected</small><strong id="mass"></strong></div><div><small>Efficiency</small><strong id="eff"></strong></div><div><small>Fairness</small><strong id="fair"></strong></div></article>
+<article><div class="row"><h2>Energy and mission modes</h2><div class="telemetry" id="current"></div></div><canvas id="series" width="990" height="185"></canvas></article>
+<article><div class="row"><h2>ConvNTM slot attention</h2><span id="focus"></span></div><div id="detail"><div id="signal"></div><canvas id="small" width="990" height="222"></canvas></div></article>
+<article><div class="stats" id="battery"></div><p class="caption" id="delta"></p></article>
+</section>
+</main>
+<footer><span>SHA-256 &nbsp; <code id="hash"></code></span><code id="ckpt"></code></footer>
+<script id="trace" type="application/json">/*TRACE*/</script>
+<script>
+"use strict"
+const get=id=>document.getElementById(id), data=JSON.parse(get("trace").textContent), F=data.frames, end=F.length-1
+const a="#364abb",b="#be4c16",colors=[a,b],gray="#516774",ink="#152936",light="#dce6eb"
+const slider=get("step"),round=(n,k=2)=>Number(n).toFixed(k),pct=n=>round(n*100,2)+"%"
+const set=(id,value)=>get(id).textContent=value
+set("model",data.algorithm);set("seed","Seed "+data.seed+"  /  checkpoint "+data.selected)
+set("location",data.map+"   ·   "+data.sites.length+" sites")
+set("hash",data.sha256);set("ckpt",data.checkpoint)
+const ctx=get("map").getContext("2d"),aux=get("small").getContext("2d"),series=get("series").getContext("2d")
+function dot(x,y,r,fill,outline=fill,width=.025){
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=outline;ctx.lineWidth=width;ctx.stroke()
+}
+function path(points,color,width){
+ if(!points.length)return
+ ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke()
+}
+function label(x,y,val,color=ink){
+ ctx.save();ctx.scale(1,-1);ctx.textAlign="center";ctx.font="bold .38px system-ui";ctx.fillStyle=color;ctx.fillText(val,x,-y);ctx.restore()
+}
+function drawMap(t,f){
+ const left=data.sites.map(()=>1)
+ for(let i=1;i<=t;i++)for(const [k,v] of F[i].updated)left[k]=v
+ ctx.setTransform(68,0,0,-68,16,1104);ctx.clearRect(-1,-1,18,18)
+ for(let i=0;i<=16;i++){path([[i,0],[i,16]],light,.014);path([[0,i],[16,i]],light,.014)}
+ ctx.fillStyle="#a4b3bb";for(const rect of data.walls)ctx.fillRect(...rect)
+
+ data.sites.forEach(([x,y,w],k)=>dot(x,y,.04+.123*Math.sqrt(Math.max(0,w*left[k])),left[k]>.00001?"#324758":"#c6d3d8"))
+ data.stations.forEach(([x,y],k)=>{
+  dot(x,y,data.radius,"#f6d64942","#b08728",.032)
+  label(x,y-.09,f.stock?round(f.stock[k],1):"+","#765412")
+ })
+ F[0].pos.forEach((_,k)=>{
+  path(F.slice(0,t+1).map(x=>x.pos[k]),colors[k]+"82",.052)
+  path(F.slice(Math.max(0,t-12),t+1).map(x=>x.pos[k]),colors[k],.092)
+ })
+
+ f.pos.forEach(([x,y],k)=>{
+  dot(x,y,data.radius,colors[k]+"12",colors[k],.027)
+  dot(x,y,.225,colors[k],"#fff",.058)
+  label(x,y-.117,k+1,"#fff")
+ })
+}
+function plot(canvas,values,t,high=1){
+ const g=canvas,w=g.canvas.width,h=g.canvas.height,W=w-18,H=h-42
+ g.clearRect(0,0,w,h);g.fillStyle=gray;g.font="22px system-ui"
+ for(let i=0;i<=2;i++){g.fillStyle=light;g.fillRect(8,7+i*H/2,W,1.5)}
+ values.forEach((v,k)=>{
+  const c=[a,b,"#ba8423","#677387"][k]
+  g.beginPath();v.forEach((y,i)=>g.lineTo(8+W*i/end,7+H*(1-y/high)));g.lineWidth=3.5;g.strokeStyle=c;g.stroke()
+  g.beginPath();g.arc(8+W*t/end,7+H*(1-v[t]/high),6.5,0,Math.PI*2);g.fillStyle=c;g.fill()
+ })
+ g.fillStyle=gray;g.fillRect(8+W*t/end,5,2,H+6);g.fillText("0",8,h-6);g.fillText("step "+end,w-108,h-6)
+}
+function render(){
+ const t=+slider.value, f=F[t], m=f.metrics
+ drawMap(t,f); set("cursor",t+" / "+end);set("mass",pct(m.collection));set("eff",round(m.efficiency,5));set("fair",round(m.fairness,4))
+ get("battery").innerHTML=f.battery.map((v,k)=>'<div>UAV '+(k+1)+' &nbsp; '+round(v,1)+' / '+data.capacity+'<meter max="'+data.capacity+'" value="'+v+'"></meter></div>').join("")
+ set("delta","This step   +"+round(f.collected,4)+" data     ·     "+f.updated.length+" sites served     ·     total energy "+round(m.energy,3))
+ aux.clearRect(0,0,990,222)
+ set("current",f.mode.map(z=>z?"Charge":"Sense").join("   /   "));plot(series,[0,1].map(k=>F.map(v=>v.battery[k])),t,40)
+ set("focus","Decision "+f.command+" / 3");set("signal",t?"Content-based read before the current write":"Memory starts empty")
+ const inkset=[a,b,"#49794e","#5b5491"]
+ f.attention.forEach((v,k)=>{let y=12+53*k;aux.font="bold 22px system-ui";aux.fillStyle=ink;aux.fillText("Slot "+(k+1),4,y+24);aux.fillStyle=light;aux.fillRect(115,y,735,30);aux.fillStyle=inkset[k];aux.fillRect(115,y,735*v,30);aux.fillText(pct(v),875,y+24)})
+}
+let timer
+function pause(){clearInterval(timer);timer=undefined;set("play","Play")}
+function play(){
+ if(timer!==undefined){pause();return}
+ if(+slider.value===end)slider.value=0
+ set("play","Pause");render()
+ timer=setInterval(()=>{slider.value=+slider.value+1;render();if(+slider.value>=end)pause()},+get("rate").value)
+}
+slider.addEventListener("input",()=>{pause();render()})
+get("play").onclick=play
+get("rate").onchange=()=>{if(timer!==undefined){pause();play()}}
+for(const [key,dir] of [["back",-1],["next",1]]) get(key).onclick=()=>{pause();slider.value=+slider.value+dir;render()}
+render()
+</script>
+</html>

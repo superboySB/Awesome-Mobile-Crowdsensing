@@ -1,0 +1,13 @@
+{
+  "seed": 1,
+  "rounds": 5000,
+  "worlds": 8,
+  "recurrent": true,
+  "sequence": 5,
+  "epochs": 4,
+  "minibatches": 4,
+  "lr": 0.00025,
+  "imitation": 2.0,
+  "every": 10,
+  "reserve": true
+}

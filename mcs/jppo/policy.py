@@ -28,7 +28,7 @@ def _paths():
 PATH, NEXT = _paths()
 
 
-def observe(s, points):
+def observe(s, points, reserve=False):
     """Give both possible tasks a legal next waypoint without looking ahead."""
     xy = j.minimum(points[:, :2], 15.89)
     cell = j.array([16, 1])
@@ -41,7 +41,10 @@ def observe(s, points):
     jobs = ((xy[:, 0] >= 8)[None] == j.arange(2)[:, None]) & viable
     path = j.asarray(PATH)[src]
     hops = path[:, xy.astype(j.int32) @ cell]
-    priority = j.where(arrived, d, 2 + hops + d * .25)
+    # An arrival radius, rather than proximity to the target cell centre,
+    # determines whether the next action can already collect data.
+    estimate = d + .2 * hops if reserve == 2 else hops + d * .25
+    priority = j.where(arrived, d, 2 + estimate)
     target = j.where(jobs, priority, j.inf).argmin(1)
     row = j.arange(2)
     goals = j.stack((xy[target], j.broadcast_to(BASE, (2, 2))), axis=1)
@@ -49,11 +52,24 @@ def observe(s, points):
     length = path[row[:, None], dst]
     waypoint = j.asarray(NEXT)[src[:, None], dst]
     delta = j.where((length <= 1)[..., None], goals, waypoint) - s.pos[:, None]
+    if reserve == 2:
+        # Test both the shortcut and the first full-throttle endpoint.
+        # A diagonal near a corner can slip through the sampled segment.
+        direct = goals - s.pos[:, None]
+        gap = j.linalg.norm(direct, axis=-1, keepdims=True)
+        direct_step = direct
+        probe = s.pos[:, None, None] + direct_step[:, :, None] * j.linspace(0., 1., 17)[None, None, :, None]
+        first = direct_step / j.maximum(gap, 1.)
+        clear = (gap[..., 0] < 5.) & legal(probe).all(-1) & legal(s.pos[:, None] + first)
+        delta = j.where(clear[..., None], direct_step, delta)
     delta /= j.maximum(j.linalg.norm(delta, axis=-1, keepdims=True), 1.)
     active = (s.energy >= EPS)
     served = arrived[row, target]
+    # A flight back to the pad costs 0.1 per unit. Keep five units in
+    # reserve, plus three times the nominal route cost for course corrections.
+    limit = j.minimum(20., 5. + .3 * length[:, 1]) if reserve else 20.
     fields = (
-        active, jobs.any(-1), served, near <= RADIUS, s.energy / CAPACITY, s.energy < 20.,
+        active, jobs.any(-1), served, near <= RADIUS, s.energy / CAPACITY, s.energy < limit,
         s.energy < CAPACITY - .01, s.pos[:, 0] / 16, s.pos[:, 1] / 16, near / 16,
         j.minimum(1., d[row, target] / 3.), s.remaining[target] / 5, jobs.mean(1),
         (arrived & (s.remaining > 0)).sum(1) / 5., s.charge_mode, j.full(2, s.t / HORIZON),
@@ -131,7 +147,7 @@ def conv(x, kernel, stride=1):
                                         dimension_numbers=("NHWC", "HWIO", "NHWC"))
 
 
-def cell(net, image, memory):
+def cell(net, image, memory, explain=False):
     """Read all memory slots, attend with the current frame and gate writes."""
     features = jax.nn.relu(conv(image, net["image"], 2))
     merged = memory.reshape((*memory.shape[:-2], -1))
@@ -146,13 +162,14 @@ def cell(net, image, memory):
     reset = jax.nn.sigmoid(ir + hr)
     update = jax.nn.sigmoid(iz + hz)
     nxt = update * merged + (1 - update) * j.tanh(candidate + reset * hidden)
-    return j.tanh(conv(combined, net["out"])), nxt.reshape(memory.shape)
+    result = j.tanh(conv(combined, net["out"])), nxt.reshape(memory.shape)
+    return (*result, jax.nn.softmax(score)) if explain else result
 
 
-def predict(net, memory, vector, image, recurrent=True):
+def predict(net, memory, vector, image, recurrent=True, explain=False):
     if not recurrent:
         memory = j.zeros_like(memory)
-    spatial, nxt = cell(net, image, memory)
+    spatial, nxt, *slots = cell(net, image, memory, explain)
     x = j.concatenate((vector.reshape((len(vector), -1)), spatial.reshape((len(vector), -1))), axis=-1)
     for w, b in net["head"][:-1]:
         x = j.tanh(x @ w + b)
@@ -160,7 +177,7 @@ def predict(net, memory, vector, image, recurrent=True):
     x = x @ w + b
     mu = x[..., 4:8].reshape((-1, 2, 2))
     std = j.broadcast_to(j.exp(j.clip(net["log_std"], -2.7, -.35)), mu.shape)
-    return nxt, Prediction(x[..., :4], mu, std, x[..., 8])
+    return (nxt, Prediction(x[..., :4], mu, std, x[..., 8]), *slots)
 
 
 def likelihood(y, action, movement):
