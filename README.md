@@ -1,16 +1,16 @@
 # 人机协同采集 · FD-MAPPO 与 Cubic Map
 
-[播放本任务的录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json)
+[完整录屏 MP4](showcase/replay.mp4) · [下载离线交互回放](showcase/replay.html) · [查看模型与逐帧数据](showcase/trace.json) · [原始图解](showcase/preview.svg)
 
 在校园地图上查看人机分工。行人按 25 米网格汇总，飞行轨迹来自本任务策略。 [各任务地图与 MovingPandas 迁移说明](docs/maps.md)
 
 六架无人机和移动行人共享校园内的采集任务。无人机要记住尚未完成的区域，绕开建筑，并及时前往充电站。
 
-[![人机协同采集 · FD-MAPPO 与 Cubic Map的实测轨迹与指标](showcase/preview.svg)](showcase/replay.html)
+[![KAIST 行人密度、六架无人机航迹和人机采集分工](showcase/replay.gif)](showcase/replay.mp4)
 
 [下载离线回放](showcase/replay.html) · [逐步数据](showcase/trace.json) · [训练和评测全流程](docs/reproduce.md)
 
-图为 [KAIST 目标熵模型](release/capped/KAIST/best.npz)第 0 局第 34 步。六色线条是无人机轨迹，绿色空心点表示行人成功采集，加号标出充电站。128 局配对 CPU 复测中，KAIST 采集率由 49.56% 升至 **52.49%**，每局最终否决从 42.38 降至 **33.92**。
+回放展示 [KAIST 目标熵模型](release/capped/KAIST/best.npz)的第 0 局。六色线条是无人机轨迹，绿色空心点表示行人成功采集，加号标出充电站。128 局配对 CPU 复测中，KAIST 采集率由 49.56% 升至 **52.49%**，每局最终否决从 42.38 降至 **33.92**。
 
 ## 在校园地图上核对采集事件
 
@@ -54,13 +54,15 @@ BACKEND=gpu GPU=0 ./human-drone train --city KAIST --updates 6000 \
 
 ## 从模型推理到视频
 
-[录屏清单](showcase/recording.json)记录模型、轨迹、网页和视频的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
+[录屏清单](showcase/recording.json)记录模型、轨迹、网页、MP4 和 GIF 的 SHA-256 以及每张画面在时间轴上的位置。MP4 由无网络的 Docker Chromium 逐步操作本任务的回放页面生成。长序列等间隔抽取至多 181 帧，保留首尾。完整逐步数据见 HTML。不同浏览器版本可能产生不同像素，复核以同环境下的轨迹和页面文件为准。
 
-先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，再将新页面录制到 `runs/movie/`。
+先按上文准备数据和 CPU 镜像。下列命令从已发布的模型重新推理，在 `runs/movie/` 生成 MP4 和循环 GIF。动图从录屏中等间隔抽取至多 80 帧，完整时序见交互回放。
 
 ```bash
 ./replay-task runs/replay-check
 ./mcs-docker -m mcs.recording jax-human-drone-sc --regenerated runs/replay-check
 scripts/record.sh build
 scripts/record.sh runs/replay-check runs/movie
+# 只用仓库内的 MP4 重新生成 README 动图
+scripts/record.sh preview showcase runs/preview
 ```
