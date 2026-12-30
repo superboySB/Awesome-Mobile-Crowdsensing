@@ -1,6 +1,8 @@
 # e-Divert · 双机调度与五站有限补能
 
-复现对象为 [e-Divert](https://ieeexplore.ieee.org/abstract/document/8821415) 的 [BIT-MCS 公开训练入口](https://github.com/BIT-MCS/e-Divert/blob/5259a57948178f0dfe6021c166f479fcb36abe18/experiments/train.py) 和 [data_collection4](https://github.com/BIT-MCS/e-Divert/blob/5259a57948178f0dfe6021c166f479fcb36abe18/experiments/crazy_env/data_collection4.py)。本分支继承 [DRL-EC³](ec3.md) 的 MADDPG 和配对评估工具，独立实现了充电站、低电量行为、三帧 CNN-LSTM 策略与完整轨迹回放。下文指标来自本分支重训。
+> 这里保留首轮实验、原始任务与上游差异。当前长训权重、配对复测与逐步回放见[本分支首页](../README.md)。
+
+复现对象为 [e-Divert](https://ieeexplore.ieee.org/abstract/document/8821415) 的 [BIT-MCS 公开训练入口](https://github.com/BIT-MCS/e-Divert/blob/5259a57948178f0dfe6021c166f479fcb36abe18/experiments/train.py) 和 [data_collection4](https://github.com/BIT-MCS/e-Divert/blob/5259a57948178f0dfe6021c166f479fcb36abe18/experiments/crazy_env/data_collection4.py)。本分支继承 [DRL-EC³](https://github.com/superboySB/Awesome-Mobile-Crowdsensing/blob/jax-drl-ec3/docs/reproduce.md) 的 MADDPG 和配对评估工具，独立实现了充电站、低电量行为、三帧 CNN-LSTM 策略与完整轨迹回放。下文指标来自本分支重训。
 
 ![充电调度、验证过程与能效](../experiments/divert/eval/overview.svg)
 

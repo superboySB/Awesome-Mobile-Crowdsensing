@@ -62,7 +62,7 @@ def evaluate(run, out):
         draws = j.concatenate((keys[:n], keys[64:]))
 
         def trial(p, k, net, kind=method, frames=memory):
-            return episode(p, net, k, method=kind, memory=frames)[0]
+            return episode(p, net, k, method=kind, memory=frames, demand=cfg.get("demand", False))[0]
 
         scores = jax.jit(jax.vmap(trial, (0, 0, None)))(scenarios, draws, actor)
         scores = {k: np.asarray(v, float) for k, v in scores.items()}
@@ -72,7 +72,7 @@ def evaluate(run, out):
         for i in range(len(scenarios)):
             rows.append({"method": label, "scenario": "reference" if i < n else "resampled",
                          "id": i if i < n else 51000 + i - n, **{k: v[i] for k, v in scores.items()}})
-        _, history = episode(points, actor, keys[0], method=method, memory=memory, tape=True)
+        _, history = episode(points, actor, keys[0], method=method, memory=memory, tape=True, demand=cfg.get("demand", False))
         replay["traces"][label] = trace(history, points)
         print(label, "reference", round(scores["efficiency"][:n].mean(), 5),
               "resampled", round(scores["efficiency"][n:].mean(), 5))

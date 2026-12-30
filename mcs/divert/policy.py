@@ -60,7 +60,7 @@ def actor(net, history):
     return j.tanh(outputs) * history[..., :1]
 
 
-def observe(s, points, divert=True):
+def observe(s, points, divert=True, demand=False):
     xy = points[:, :2]
     access = points[:, 3:]
     station = j.asarray(STATIONS)
@@ -74,13 +74,35 @@ def observe(s, points, divert=True):
     active = jobs.any(-1) & (s.energy > 0)
     path = j.asarray(PATH)[start]
     hops = path[:, access.astype(j.int32) @ cell]
-    idx = j.where(jobs, j.where(served, dist, 2 + hops + dist * .25), j.inf).argmin(1)
+    if demand == 2:
+        # A job inside the charging zone must be serviced from its rim.
+        distance_to_access = j.linalg.norm(access[None] - s.pos[:, None], axis=-1)
+        route = distance_to_access + .2 * hops
+    else:
+        route = hops + dist * .25
+    idx = j.where(jobs, j.where(served, dist, 2 + route), j.inf).argmin(1)
     row = j.arange(2)
     station_cost = path[:, station.astype(j.int32) @ cell] + .25 * charger_dist
     stock = s.stock > .001
+    if demand:
+        # Reserve one sortie to the pad. Data are finite, so there is no
+        # reason to fill to 40 if only a handful of sites remain.
+        payload = (jobs * s.remaining * points[:, 2]).sum(1) / 5.
+        expected = payload + .14 * jobs.sum(1)
+        goal_energy = j.minimum(42., 5. + expected)
+        shortfall = j.maximum(0., goal_energy[:, None] - s.energy[:, None] - s.stock)
+        station_cost += .15 * shortfall
     refill = j.where(stock, station_cost, j.inf).argmin(1)
     refilling = (charger_dist[row, refill] <= RADIUS) & stock[refill]
-    detour = ((s.energy < 14.) | (refilling & (s.energy < 40.))) & stock.any() & divert
+    if demand:
+        reserve = 5. + .2 * station_cost[row, refill]
+        detour = (s.energy < goal_energy) & ((s.energy < reserve) | refilling) & stock.any() & divert
+        if demand == 2:
+            # An automatic top-up occurs on the station's very first
+            # contact. Do not route back when a short final sortie suffices.
+            detour &= refilling | (s.energy < expected + 2.)
+    else:
+        detour = ((s.energy < 14.) | (refilling & (s.energy < 40.))) & stock.any() & divert
     goal = j.where(detour[:, None], station[refill], access[idx])
     target = goal.astype(j.int32) @ cell
     d = j.linalg.norm(goal - s.pos, axis=-1)
@@ -88,6 +110,11 @@ def observe(s, points, divert=True):
     in_range = j.where(detour, refilling, served[row, idx])
     waypoint = j.asarray(NEXT)[start, target]
     delta = j.where((length <= 1)[:, None], goal, waypoint) - s.pos
+    if demand == 2:
+        direct = goal - s.pos
+        first = direct / j.maximum(j.linalg.norm(direct, axis=-1, keepdims=True), 1.)
+        visible = (d < 4.) & clear(s.pos, direct) & clear(s.pos, first)
+        delta = j.where(visible[:, None], direct, delta)
     scale = j.linalg.norm(delta, axis=-1, keepdims=True)
     ahead = delta / j.maximum(scale, 1e-7)
     across = j.stack((-ahead[:, 1], ahead[:, 0]), axis=-1)
@@ -121,7 +148,7 @@ def movement(s, obs, axes, command):
 
 
 def settings(cfg):
-    return {"memory": cfg.memory}
+    return {"memory": cfg.memory, "demand": cfg.demand}
 
 
 def stack(history, frame, initial, memory):
@@ -129,7 +156,7 @@ def stack(history, frame, initial, memory):
     return j.where(initial | (memory == 0), current, j.concatenate((frame, history[:, :2*FRAME]), -1))
 
 
-def episode(points, net, key, *, method="maddpg", memory=1, sigma=0., tape=False, train=False):
+def episode(points, net, key, *, method="maddpg", memory=1, sigma=0., tape=False, train=False, demand=False):
     points = j.asarray(points)
     if method == "random":
         noise = jax.random.uniform(key, (HORIZON, 2, 2), minval=-1., maxval=1.)
@@ -141,18 +168,28 @@ def episode(points, net, key, *, method="maddpg", memory=1, sigma=0., tape=False
         if method == "random":
             move = draw
         else:
-            obs, axes = observe(s, points, method != "no_divert")
+            obs, axes = observe(s, points, method != "no_divert", demand)
             if method in ("edge", "no_divert"):
                 command = edge_policy(obs)
-            elif method == "maddpg":
+            elif method in ("maddpg", "guarded"):
                 frame = j.concatenate((obs, image(s, points)), axis=-1)
                 history = stack(history, frame, s.t == 0, memory)
                 command = j.clip(actor(net, history) + draw, -1., 1.) * obs[:, :1]
             else:
                 raise ValueError(method)
             move = movement(s, obs, axes, command)
+            if method == "guarded":
+                # A short action can end in a blocked cell even when the route
+                # and its full-throttle endpoint passed the initial probes.
+                # Never override a productive stop or a completed assignment.
+                straight = axes[:, 0]
+                safe = clear(s.pos, straight)
+                idle = (j.linalg.norm(move, axis=-1) < 1e-4) & (obs[:, 1] == 0)
+                move = j.where((safe & idle & (obs[:, 0] > 0))[:, None], straight, move)
         nxt, reward = step(s, points, move)
         if train:
+            if demand:
+                reward -= .25 * (nxt.distance - s.distance) + .025 * (nxt.charged - s.charged)
             return (nxt, history), (history, command, reward)
         return (nxt, history), nxt if tape else None
 

@@ -20,6 +20,7 @@ class Charging(Train):
     batch_size: int = 128
     history: int = 2
     memory: int = 1
+    demand: int = 0  # 0 fixed, 1 remaining demand, 2 service location and return margin
 
 
 def main():
@@ -30,9 +31,13 @@ def main():
     parser.add_argument("--rounds", type=int, default=400)
     parser.add_argument("--imitation", type=float, default=2.)
     parser.add_argument("--variant", choices=("full", "repeat"), default="full")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--demand", action="store_true", help="Cap planned refills by estimated remaining work")
+    group.add_argument("--access", action="store_true", help="Route to service positions and skip redundant returns")
     args = parser.parse_args()
     if args.command == "train":
-        cfg = Charging(rounds=args.rounds, imitation=args.imitation, memory=int(args.variant == "full"))
+        cfg = Charging(rounds=args.rounds, imitation=args.imitation, memory=int(args.variant == "full"),
+                       demand=2 if args.access else int(args.demand))
         train(cfg, args.run / args.variant, policy, scene)
     else:
         from .report import evaluate
